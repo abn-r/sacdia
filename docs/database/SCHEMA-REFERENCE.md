@@ -1217,7 +1217,7 @@ Define el presupuesto de puntos por componente dentro de un eje anual:
 
 - `classes`, `class_modules`, `class_sections`, `enrollments`, `class_module_progress`, `class_section_progress`
 - `certifications`, `certification_versions`, `certification_eligibility_rules`, `certification_modules`, `certification_sections`, `certification_requirement_components`
-- `users_certifications`, `certification_section_progress`, `certification_component_responses`, `certification_evidences`, `certification_review_events`, `certification_closeout_evidences`. `certification_module_progress` (proyección legacy) se eliminó del schema: la migración `20261127090000_drop_certification_module_progress` (PR #688 de sacdia-backend) borra la tabla. En `development` la aplica el deploy de Render; en `staging` y `production` falta aplicarla a mano.
+- `users_certifications`, `certification_section_progress`, `certification_component_responses`, `certification_evidences`, `certification_review_events`, `certification_closeout_evidences`. `certification_module_progress` (proyección legacy) se eliminó del schema: la migración `20261127090000_drop_certification_module_progress` (PR #688 de sacdia-backend) borra la tabla. Aplicada en las tres ramas de Neon (`development` por el deploy de Render; `staging` y `production` a mano el 2026-11-29).
 - `investiture_config`, `investiture_validation_history`, `validation_logs`
 
 **Certificaciones configurables (2026-08-11):**
@@ -1328,6 +1328,8 @@ Define el presupuesto de puntos por componente dentro de un eje anual:
 
 ## Migraciones recientes
 
+- `20261127090000_drop_certification_module_progress` - PR #688 de sacdia-backend. `DROP TABLE IF EXISTS "certification_module_progress"`: proyección legacy que nadie leía ni escribía desde el PR #687. Irreversible; tenía 0 filas en `staging` y `production`. Aplicada en las tres ramas de Neon (2026-11-29).
+- `20261126120000_annual_ranking_progress_snapshots` - PR #686 de sacdia-backend. Tabla `annual_ranking_progress_snapshots` con los puntos de progreso anual por inscripción de club. Aditiva. Aplicada en las tres ramas de Neon (2026-11-29).
 - Pausa de adolescentes sin tutor (backend #659, app #258): `20261114120000_family_pending_guardian_freeze`, DML (`frozen_reason = 'pending_guardian'`, sin `purge_after`) para los que ya pasaron 90 días sin tutor verificado; el relleno tocó 0 filas. Aplicada en Neon `development`, `staging` y `production` (2026-11-13).
 - Fase 4 de perfiles familiares (backend #654), seis migraciones: todas integradas en `development` y aplicadas en Neon `development`, `staging` y `production` (las cinco primeras el 2026-11-13; la última, `20261114100000`, backend #655, el 2026-11-12 en `development` y el 2026-11-13 en `staging` y `production`, cada una tras la copia `pg_dump`):
   - `20261114100000_family_drop_legal_representatives` - `DROP TABLE IF EXISTS legal_representatives`. Irreversible; al final y con el código de la 4c-1 desplegado.

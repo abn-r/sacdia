@@ -275,7 +275,7 @@ Integrado el 2026-11-26 (app #289; el nombre del territorio y el resumen territo
 - **Huecos del rediseño frente a los mockups** (datos que la API no devuelve): Operación no muestra la fecha límite de informes; en clubes y carpetas solo el filtro seleccionado muestra su conteo; las secciones del resumen de club muestran la meta de miembros, no el número de miembros; los miembros pendientes de camporee muestran el club sin su tipo; los informes tienen un mosaico de PDF, no una miniatura real.
 - La app no lee `progress_calculated_at`: el conteo «con Oro o más» no dice de cuándo es, aunque puede ir hasta un día atrás.
 - El conteo «con Oro o más» (app #290) solo se probó con pruebas de widget; no se ha visto en un dispositivo contra un backend real.
-- La migración `20261126120000_annual_ranking_progress_snapshots` (backend #686) falta en Neon `staging` y `production`; se aplica al promover a `preproduction` y `main`.
+- La migración `20261126120000_annual_ranking_progress_snapshots` (backend #686) está aplicada en las tres ramas de Neon (`staging` y `production` el 2026-11-29).
 - La app trata cualquier 404 de `GET /annual-rankings/territory-summary` como «servidor sin el endpoint» y vuelve a los catálogos, también el 404 `RECORD_NOT_FOUND` que el backend devuelve cuando no hay año eclesiástico activo (la app no envía `year_id`, así que el backend usa el año activo).
 - Los informes mensuales de supervisión usan su propia porción de datos y no comparten caché con la pestaña de Reportes de coordinación.
 - Operación muestra el periodo por defecto del servidor y no ofrece otro.

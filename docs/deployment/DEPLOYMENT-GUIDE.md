@@ -32,14 +32,14 @@ GitHub (rama development)
    ├─ push ─► Render "API Sacdia" (auto-deploy) ─► Neon rama development  ◄── base viva
    │              └─ OCR firmado ─► Cloud Run (proxy OCR) ─► Google Vision
    └─ push ─► Vercel (admin.sacdia.com)
-Neon ramas staging y production: existen y ningún servicio las usa. `staging` está migrada al nivel de `development` (2026-11-02); `production` sigue en `20261014100000` (ver §0.6 y §0.9).
+Neon ramas staging y production: existen y ningún servicio las usa. Las dos tienen las mismas migraciones que `development` (2026-11-29, ver §0.9).
 ```
 
 | Pieza | Estado real |
 |---|---|
 | Backend | Render web service **"API Sacdia"**, plan **Free**, rama **`development`**, auto-deploy **activado** |
 | Admin | Vercel, `https://admin.sacdia.com`, despliega **`development`** |
-| Base de datos | Neon. `DATABASE_URL` del backend apunta a la rama **`development`** (endpoint `ep-rough-hill-anztwk76`): es la base viva. Las ramas `staging` y `production` existen, pero ningún servicio las usa. `staging` tiene las mismas migraciones que `development` (2026-11-02); `production` sigue en `20261014100000` y le faltan 23 (ver §0.6 y §0.9) |
+| Base de datos | Neon. `DATABASE_URL` del backend apunta a la rama **`development`** (endpoint `ep-rough-hill-anztwk76`): es la base viva. Las ramas `staging` y `production` existen, pero ningún servicio las usa. `staging` y `production` tienen las mismas migraciones que `development` (2026-11-29, ver §0.9) |
 | OCR | Proxy keyless en Cloud Run; runbook en `docs/guides/ocr-proxy-preprod-infra.md` |
 | Otros servicios | Redis, R2, Firebase, Resend y Sentry según la tabla 4.2; su cuenta y plan concretos no se documentan aquí |
 
@@ -67,7 +67,7 @@ Neon ramas staging y production: existen y ningún servicio las usa. `staging` e
 
 - Un proyecto, tres ramas: `development`, `staging`, `production`.
 - **`development` es la base viva**: `DATABASE_URL` de "API Sacdia" apunta a su endpoint (`ep-rough-hill-anztwk76`, cadena pooled). Es lo que el servicio en línea lee y escribe.
-- `staging` y `production` existen, pero **ningún servicio las consume**. `staging` está al nivel de `development` (2026-11-02); `production` sigue en `20261014100000` (ver §0.6 y §0.9). No tratarlas como respaldo de `development`: no reciben sus datos.
+- `staging` y `production` existen, pero **ningún servicio las consume**. `staging` y `production` están al nivel de migraciones de `development` (2026-11-29, ver §0.9). No tratarlas como respaldo de `development`: no reciben sus datos.
 - Las migraciones se aplican al final del build de Render contra la rama que indique `DATABASE_URL`. Como esa cadena es pooled, el servicio necesita también `DATABASE_DIRECT_URL` (misma rama, host sin `-pooler`) para que `prisma migrate deploy` use una conexión directa. `staging` y `production` no las reciben solas: se aplican a mano, con aprobación, como indica el §3.
 - **Historia (2026-10-13):** hasta esa fecha el build no migraba y el servicio no tenía pre-deploy (el plan Free no lo admite), así que todas las migraciones de octubre se aplicaron a mano. Antes de un deploy con migración, confirmar en el log del build que aparezca `All migrations have been successfully applied` o `No pending migrations to apply`.
 - Nunca incluir cadenas de conexión completas ni contraseñas en docs, tickets o chats; el endpoint (`ep-…`) identifica la rama, el resto es secreto.
@@ -263,9 +263,9 @@ Una migración de datos del backend, mergeada en `development` (PR #591 de sacdi
 
 Sin ella el código nuevo funciona, pero unión y división siguen sin ver las clasificaciones. En `production` está aplicada desde el 2026-11-09 (verificado en `_prisma_migrations` el 2026-11-19).
 
-### 0.9 Estado de migraciones por rama (2026-11-19)
+### 0.9 Estado de migraciones por rama (2026-11-29)
 
-Verificado el 2026-11-19 en solo lectura contra `_prisma_migrations` de cada rama de Neon (235 migraciones en `sacdia-backend/prisma/migrations` de `development`; la más reciente es `20261115100000_gm_multiyear_continuation`). La verificación anterior (2026-10-30, `prisma migrate status`, 209 migraciones) queda como historial en las notas siguientes.
+Verificado el 2026-11-29 contra `_prisma_migrations` de cada rama de Neon (237 migraciones en `sacdia-backend/prisma/migrations` de `development`, más `0_baseline`; la más reciente es `20261127090000_drop_certification_module_progress`). La verificación del 2026-11-19 (235 migraciones) y la anterior (2026-10-30, `prisma migrate status`, 209 migraciones) queda como historial en las notas siguientes.
 
 > Después de esta verificación se agregó `20261030140000_admin_and_union_permission_grants` (solo datos, idempotente): aplicada en `development` el 2026-10-30 y en `staging` el 2026-11-02; en `production`, el 2026-11-09. Vuelve a aplicar las reglas del seed para super-admin, admin y assistant-admin, da a admin los `:delete` que tenga algún rol territorial y da `camporee_events:*` y `camporee_event_types:read` a la unión.
 >
@@ -283,7 +283,8 @@ Verificado el 2026-11-19 en solo lectura contra `_prisma_migrations` de cada ram
 >
 > Verificada antes en una rama temporal de Neon copiada de `staging` (borrada después): quedó idéntica a una corrida del seed (2,016 grants) y una segunda corrida no cambió nada. Tras aplicarla, `staging` coincide con el seed. `development` solo difiere en el rol `instructor`, que ahí está inactivo.
 
-- **`development`**, **`staging`** y **`production`**: al día. Las tres tienen aplicadas las 235 migraciones del repo, más `0_baseline`; no falta ninguna ni hay registros que no estén en el repo.
+- **`development`**, **`staging`** y **`production`**: al día. Las tres tienen aplicadas las 237 migraciones del repo, más `0_baseline`; no falta ninguna, no hay registros que no estén en el repo ni registros sin terminar.
+- **2026-11-29**: `20261126120000_annual_ranking_progress_snapshots` (backend #686) y `20261127090000_drop_certification_module_progress` (backend #688) se aplicaron a mano en `staging` y luego en `production`, cada una en su transacción y registrada en `_prisma_migrations` con el checksum del archivo, igual al de `development`, donde las aplicó el deploy de Render. Antes de borrar `certification_module_progress` se comprobó que tenía 0 filas en las dos ramas. El código de `preproduction` y `main` todavía menciona esa tabla, pero ningún servicio corre contra esas ramas.
 - **`production`**: las 24 que la verificación del 2026-10-30 dejaba pendientes (las 9 de perfiles familiares, las 9 de `staging` del 2026-10-30, las 5 de permisos y `20261103120000_fcm_token_kind`) se aplicaron el 2026-11-09 con la promoción a `main`. Las posteriores llegaron entre el 2026-11-09 y el 2026-11-13.
 - **`staging`**: el 2026-10-30 se aplicaron las 9 que le faltaban (`20261025120000_coordinator_reports_read`, `20261026120000_reports_update_permission`, `20261026130000_inventory_extended_fields`, `20261028120000_coordinator_roles_resources_read`, `20261028130000_ensure_assistant_admin_role`, `20261028130100_restore_lf_ranking_reads`, `20261028130200_revoke_union_global_ranking_reads`, `20261028130300_strip_soft_hyphen_from_honor_names` y `20261030120000_union_division_ranking_reads`) y el 2026-11-02 las 5 de permisos. `20261103120000_fcm_token_kind` también está aplicada.
 - **Registros fallidos**: cada rama conserva intentos fallidos antiguos (5 en `development`, 5 en `staging`, 2 en `production`, entre ellos `20260327100000_migrate_honor_images_to_evidence_files` y `20261013100000_honor_instructor_proposals`). Todos tienen `rolled_back_at` y la misma migración tiene después un registro exitoso, así que no bloquean `prisma migrate deploy`.
