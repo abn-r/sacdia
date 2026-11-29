@@ -49,6 +49,22 @@ Un menor sin cuenta (usuario con fila en `dependent_profiles`) lo registra su tu
 
 Detalle completo, rutas y decisiones: [family-profiles.md](family-profiles.md).
 
+### Edad declarada del solicitante adulto
+
+> Pendiente de merge (PRs sacdia-backend #694, sacdia-app #300 y sacdia-admin #324).
+
+La edad con la que se registra un adulto es autodeclarada. El único control humano es quien aprueba la solicitud, y hasta ahora aprobaba sin ver esa edad.
+
+- **Listado**: cada solicitud pendiente trae `declared_age` (años cumplidos; la fecha de nacimiento nunca se expone) y `age_confirmation_required` (`true` para un adulto con cuenta propia; `false` para dependientes, adolescentes y cuentas sin fecha).
+- **Aprobar**: si la solicitud exige confirmación, `approve` necesita `declared_age_confirmed: true` en el body. Sin él responde 409 `MR_DECLARED_AGE_CONFIRMATION_REQUIRED` y no activa nada.
+- **Auditoría**: la aprobación confirmada guarda `declared_age` y `declared_age_confirmed` en el evento `membership_request.approved`.
+- **Admin**: la tabla muestra «Declara N años» bajo el correo; «Aprobar membresía» abre un `AlertDialog` con una casilla obligatoria («Confirmo que la edad declarada corresponde con esta persona») y «Aprobar» queda deshabilitado hasta marcarla (`membership-request-sheet.tsx`, `pending-members-table.tsx`).
+- **App**: la fila, la tarjeta y la hoja de detalle muestran «Declara N años»; aprobar abre un diálogo con la misma casilla (`declared_age_confirm_dialog.dart`, `members_view.dart`).
+- **Lista desactualizada**: ante el 409 los dos clientes muestran el mensaje, recargan la lista y no dan la solicitud por aprobada.
+- Los menores no cambian: los cubre la compuerta de consentimiento.
+
+Contrato en [ENDPOINTS-LIVE-REFERENCE.md](../api/ENDPOINTS-LIVE-REFERENCE.md), «Edad declarada». Contexto y límites en [family-profiles.md](family-profiles.md), «Edad autodeclarada».
+
 ### Admin
 - **1 pagina funcional**: `/dashboard/requests/membership`
 - Permite seleccionar seccion activa, listar pendientes, ver rol/fecha/expiracion y ejecutar aprobar o rechazar. La columna de vencimiento muestra `effective_expires_at` (con un icono de ayuda mientras el consentimiento de un menor esta pendiente) y la columna de acciones queda fija a la derecha (`pending-members-table.tsx:58-61`, `:267-281`, `:70-78`)
