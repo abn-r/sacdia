@@ -93,7 +93,7 @@ Documentados con detalle de implementación en `sacdia-app/CLAUDE.md`, sección 
 7. **Código de vinculación**: cualquier tutor activo del menor emite un código de 72 h para un segundo tutor; el otro tutor lo canjea en «Tengo un código de vinculación». Estados de error visibles: código inválido (mismo mensaje para desconocido, vencido, usado o reclamado), bloqueado por intentos, ya es tutor, no es adulto, y no puede canjear su propio código.
 8. **Salir de una tutoría / quitar a un secundario**: se muestra primero el resultado previsto (otro tutor, custodia del club o congelado 90 días) y luego el real.
 9. **Solo soy tutor de menores**: en el paso 3 del propio tutor, cierra el post-registro sin elegir club y lleva a Mi familia.
-10. **Registro**: la fecha de nacimiento es obligatoria; por debajo de 13 años la app muestra «Pide a tu tutor que te registre desde Mi familia» sin llamar a la API. El servidor repite la regla por país.
+10. **Registro**: la fecha de nacimiento es obligatoria; por debajo de 13 años la app muestra «Pide a tu tutor que te registre desde Mi familia» sin llamar a la API. El servidor repite la regla por país. **Pendiente de merge (PRs sacdia-backend #694, sacdia-app #300 y sacdia-admin #324)**: la compuerta pasa a ser neutral y sin reintento; el formulario ya no bloquea al elegir la fecha ni ofrece corregirla, siempre llama a la API y el bloqueo aparece solo tras el 422 (ver «Edad autodeclarada»).
 11. **Eliminar cuenta con menores**: aviso previo con el resultado de cada menor (desde `deletion-impact`) y casilla de confirmación; luego la contraseña. Si el servidor responde `AUTH_DELETE_DEPENDENTS_ACK_REQUIRED` (lista desactualizada), vuelve a mostrar el aviso con la lista fresca y reintenta, máximo dos veces.
 12. **Notificaciones**: un push dirigido al menor llega al tutor con el nombre del menor. Al tocarlo, un diálogo pregunta «Esta notificación es de Ana. ¿Cambiar a su perfil?»; solo ofrece menores de la lista fresca del tutor y que no estén congelados. No se cambia nunca de perfil sin esa confirmación.
 13. **Ficha firmada** (detalle del menor): el tutor sube una foto (cámara o galería) o un PDF y puede ver la ficha ya subida. Subirla **no verifica** nada: queda esperando al director. Una vez verificado, se oculta la subida y se muestra «verificado».
@@ -437,6 +437,35 @@ Resumen; el procedimiento completo está en [DEPLOYMENT-GUIDE.md](../deployment/
 5. Un plan de Render siempre encendido para que el cron corra (punto 10 de §0.6).
 
 **Verificación y QA ya hecha**: la API se probó en vivo contra Neon `development` el 2026-11-12 (12 de 13 escenarios pasaron; el que falló destapó que el CHECK `dependent_profiles_frozen_ck` de la Fase 2 impedía congelar sin `purge_after`, corregido y reaplicado). La app y el panel tienen pruebas automáticas; no hay registro de QA manual de las pantallas de liberación en la app ni en el panel. Queda la matriz: adolescente con usuario generado, adolescente con correo, menor solo bajo custodia, persona sin cuenta que reclama con código, y descongelar aceptando.
+
+## Edad autodeclarada: bloqueo sin reintento y confirmación al aprobar
+
+> Pendiente de merge (PRs sacdia-backend #694, sacdia-app #300 y sacdia-admin #324). Probado en vivo el 2026-11-29 contra un backend local y la base de desarrollo (API, panel y pantalla de registro de la app); el diálogo de aprobación de la app solo tiene pruebas de widgets.
+
+**Qué resuelve.** Toda la compuerta de edad depende de la fecha de nacimiento que escribe la propia persona. Dos cosas hacían barato mentir: la pantalla de bloqueo ofrecía «Corregir fecha de nacimiento», y quien aprobaba la solicitud de un adulto no veía la edad que había declarado.
+
+**Qué no resuelve.** Un menor que declara desde el primer intento una fecha de adulto sigue pasando: el sistema no verifica identidad. Lo que cambia es que reintentar cuesta (otro correo, o esperar 24 horas) y que el control humano tiene un dato contra el que comparar. Verificar con un documento oficial se descartó: es caro y obliga a guardar más datos sensibles de menores.
+
+**Lo que ya limitaba el daño.** El paso 3 del post-registro rechaza una sección que no corresponde a la edad declarada (400 `POST_REG_AGE_ABOVE_CLUB_TYPE`, decisión del 2026-11-02). Un falso adulto solo puede pedir Guías Mayores; la única vía a Aventureros es como dependiente creado por un tutor.
+
+### 1. Bloqueo sin reintento, por correo
+
+- **Servidor**: un intento por debajo de la edad mínima bloquea el correo 24 horas. Mientras dura, `POST /auth/register` y la compuerta de `PATCH /users/:userId` rechazan cualquier fecha. Reglas completas en [ENDPOINTS-LIVE-REFERENCE.md](../api/ENDPOINTS-LIVE-REFERENCE.md), «Bloqueo sin reintento por correo».
+- **Por correo, no por dispositivo**: el tutor al que se remite al menor suele registrarse en el mismo teléfono.
+- **App** (`register_view.dart`): compuerta neutral. Elegir una fecha de menor no muestra nada ni deshabilita el envío; el formulario siempre llama a la API. Tras el 422 aparece «Aún no puedes crear una cuenta» con «Volver» como única acción, el campo de fecha queda deshabilitado y el bloqueo dura mientras viva la pantalla. Se quitó el filtro local y el botón de corregir.
+- El aviso de 13 a 17 años («la cuenta nacerá supervisada») no cambia y sigue siendo local.
+
+### 2. Edad declarada visible y confirmada al aprobar
+
+- El listado de solicitudes trae `declared_age` y `age_confirmation_required`; aprobar a un adulto con cuenta propia exige `declared_age_confirmed: true` (409 `MR_DECLARED_AGE_CONFIRMATION_REQUIRED` si falta) y queda en la auditoría.
+- Panel y app muestran «Declara N años» y piden una casilla obligatoria antes de aprobar. Detalle por cliente en [membership-requests.md](membership-requests.md), «Edad declarada del solicitante adulto».
+
+### Límites conocidos
+
+- Quien conozca el correo de otra persona puede retrasar 24 horas su registro con un intento falso. No bloquea el guardado normal de perfil de un usuario existente: el bloqueo solo aplica al fijar o cambiar la fecha.
+- Un adulto que se equivoque de año espera 24 horas; la pantalla no lo explica, a propósito, para no enseñarle al menor cómo saltarlo.
+- El aviso de 13 a 17 años se muestra antes de enviar: un adolescente puede leerlo y subir su año a 18. Sin resolver.
+- La confirmación de edad solo se exige en `approve`. Las demás rutas que activan un rol de club (asignación directa de rol, sucesión, continuidad anual) no la piden.
 
 ## Decisiones
 

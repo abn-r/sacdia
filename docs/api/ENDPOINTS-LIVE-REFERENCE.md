@@ -1990,6 +1990,20 @@ Body: `{ "password": "..." }` **o** `{ "provider", "idToken", "nonce" }`. Mandar
 
 El registro sin `birthday` sigue siendo posible por API, y el inicio de sesión social crea la cuenta sin pasar por `register`. En ambos casos el PATCH cubre el hueco en cuanto el usuario guarda su fecha de nacimiento (paso 2 del post-registro). Entre tanto la cuenta existe, pero desde la Fase 3a **queda restringida** (`age_unknown_user`, ver «Edad desconocida (`kind: age_unknown_user`)»).
 
+**Bloqueo sin reintento por correo** (Pendiente de merge (PRs sacdia-backend #694, sacdia-app #300 y sacdia-admin #324)). La edad es autodeclarada: antes bastaba reenviar la misma petición con otro año de nacimiento. Ahora un intento por debajo de la edad mínima deja **el correo bloqueado 24 horas** (`RegistrationAgeBlockService`, `src/common/age/registration-age-block.service.ts`).
+
+| Dónde | Qué hace el bloqueo |
+| --- | --- |
+| `POST /api/v1/auth/register` | Se consulta **primero**, antes de calcular la edad y antes de `createUser`. Con el correo bloqueado responde 422 `AUTH_REGISTRATION_AGE_BELOW_MINIMUM` con cualquier `birthday`, y también sin `birthday`. Una fecha por debajo del mínimo bloquea el correo y luego responde el mismo 422 |
+| `PATCH /api/v1/users/:userId` | Dentro de la compuerta del titular que edita su propio perfil: con el correo bloqueado responde 422 `USER_SELF_ACCOUNT_BELOW_MINIMUM_AGE` con cualquier fecha; una fecha por debajo del mínimo bloquea el correo y responde el mismo 422. Cubre a las cuentas de Google o Apple, que no pasan por `register` |
+
+- **Clave**: `auth:reg-age-block:v1:<sha256 del correo en minúsculas y sin espacios>`, en la caché (`CACHE_MANAGER`), con TTL de 24 horas. El correo nunca se guarda en claro.
+- **Por correo y no por dispositivo**: el aviso al menor le pide que lo registre su tutor, y el tutor suele hacerlo en el mismo teléfono. Con su propio correo no le afecta el bloqueo.
+- **Mismo código de error** que el rechazo por edad: la respuesta no distingue «fecha de menor» de «correo bloqueado».
+- **Solo al fijar o cambiar la fecha** (PATCH): cualquiera que conozca un correo puede bloquearlo con un intento de registro. Por eso un guardado normal de perfil que reenvía la fecha ya guardada no consulta el bloqueo y pasa. Quedan fuera, como antes, el tutor que actúa por un menor y las ediciones de un admin sobre otra persona.
+- **Falla abierto**: si la caché no responde, se registra un aviso y el bloqueo no aplica; la regla de edad se sigue evaluando sobre la fecha enviada.
+- **Límite conocido**: quien conozca el correo de otra persona puede retrasar 24 horas su registro. No hay ruta para levantar el bloqueo antes; vence solo.
+
 > **Fase 3a** (mergeada en `development` (PR #531 de sacdia-backend)): la regla de la Fase 2 sigue (por debajo del mínimo no hay cuenta), pero **de 13 a 17 años ya se puede registrar solo**: queda en modo pendiente de tutor (`supervised_user`) y no entra a un club hasta que un tutor se vincule y un director verifique el consentimiento (ver «Cuentas supervisadas de 13 a 17 años (Fase 3a)»). Una cuenta sin fecha de nacimiento cuyo post-registro está incompleto es `age_unknown_user` (restringida, solo puede terminar el post-registro y salir de la cuenta); en cualquier otra cuenta sin fecha el principal es `user`, pero la compuerta de activación falla cerrada.
 
 ### camporee-event-templates
@@ -3383,6 +3397,19 @@ Fase 8 (ejecutada en código el 2026-10-09; mergeada en `development` con backen
 **Subir y leer la ficha como director**: la solicitud debe pertenecer a la sección de la ruta y ser de un dependiente (si no, 404 `MR_NOT_FOUND` o 404 `GUARDIANSHIP_NOT_FOUND`); subir exige estado `pending`, leer admite `pending` y `active`. Subir con el consentimiento del menor **ya verificado** → 409 `GUARDIANSHIP_CONSENT_ALREADY_VERIFIED` (la ficha verificada queda bloqueada; reemplazarla exige una tutoría nueva, es decir, revocar). 404 `GUARDIANSHIP_EVIDENCE_NOT_FOUND` si no hay ficha; 503 `GUARDIANSHIP_EVIDENCE_UNAVAILABLE` sin bucket. Con `X-Acting-For` estas rutas responden 403 `ACTING_FOR_SCOPE_DENIED` (ninguna declara scope).
 
 **Expiración**: el cron de membresía caduca las solicitudes `pending` tras `membership.pending_timeout_days` (8 por defecto). Para un dependiente con consentimiento **sin verificar** el plazo es de al menos **30 días** desde la creación (`max(configurado, 30)`), porque la ficha viaja por el tutor. Al verificar, el reloj **se reinicia**: el plazo base se cuenta desde `max(creación, verificación)`. El resto de solicitudes no cambia. El cron decide con `created_at` y la fecha de verificación, no con la columna `expires_at`.
+
+**Edad declarada** (Pendiente de merge (PRs sacdia-backend #694, sacdia-app #300 y sacdia-admin #324)). La edad con la que se registra un adulto es autodeclarada y el revisor aprobaba sin verla. Cada ítem de `GET .../membership-requests` (y de `GET /coordination/me/consent-pending`, que usa el mismo presentador) trae ahora dos campos:
+
+| Campo | Tipo | Significado |
+| --- | --- | --- |
+| `declared_age` | `number \| null` | Años cumplidos hoy, calculados con la zona horaria del país del solicitante. `null` si no tiene fecha de nacimiento. **Nunca** se expone la fecha |
+| `age_confirmation_required` | `boolean` | `true` solo si el solicitante tiene cuenta propia, tiene fecha de nacimiento y es mayor de edad en su país. `false` para dependientes, adolescentes y cuentas sin fecha |
+
+`POST .../membership-requests/:assignmentId/approve` acepta un body opcional `{ "declared_age_confirmed": true }` (`ApproveRequestDto`; una petición sin body sigue siendo válida). Si la solicitud exige confirmación y el campo no llega en `true`, responde **409 `MR_DECLARED_AGE_CONFIRMATION_REQUIRED`** y no activa nada: la comprobación va dentro de la transacción, antes de la elegibilidad y de la activación. Con la confirmación, el evento de auditoría `membership_request.approved` guarda `declared_age` y `declared_age_confirmed: true` en `changes`.
+
+- Una sola función decide las dos cosas, el campo del listado y la comprobación al aprobar (`declaredAgeFactsOf` en `src/membership-requests/assignment-activation-gate.ts`), y usa el mismo criterio de «es menor» que la compuerta de consentimiento, así que no pueden discrepar.
+- `verify-consent` con `approve: true` no cambia: solo alcanza a menores, que nunca exigen esta confirmación.
+- **Cambio de contrato**: un cliente anterior que apruebe a un adulto sin el campo recibe el 409. La app y el panel lo envían desde los PR indicados arriba.
 
 **`effective_expires_at`** (cada ítem de `GET .../membership-requests`): instante ISO 8601 (UTC) en que la solicitud vence de verdad. Sale de la **misma función** que usa el cron, `effectiveMembershipExpiry` (`src/membership-requests/membership-request-expiry.ts:37-53`), así que lo que ve el director y lo que ejecuta el cron no pueden discrepar:
 
