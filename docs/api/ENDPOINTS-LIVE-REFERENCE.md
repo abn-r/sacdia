@@ -1990,7 +1990,7 @@ Body: `{ "password": "..." }` **o** `{ "provider", "idToken", "nonce" }`. Mandar
 
 El registro sin `birthday` sigue siendo posible por API, y el inicio de sesión social crea la cuenta sin pasar por `register`. En ambos casos el PATCH cubre el hueco en cuanto el usuario guarda su fecha de nacimiento (paso 2 del post-registro). Entre tanto la cuenta existe, pero desde la Fase 3a **queda restringida** (`age_unknown_user`, ver «Edad desconocida (`kind: age_unknown_user`)»).
 
-**Bloqueo sin reintento por correo** (Pendiente de merge (PRs sacdia-backend #694, sacdia-app #300 y sacdia-admin #324)). La edad es autodeclarada: antes bastaba reenviar la misma petición con otro año de nacimiento. Ahora un intento por debajo de la edad mínima deja **el correo bloqueado 24 horas** (`RegistrationAgeBlockService`, `src/common/age/registration-age-block.service.ts`).
+**Bloqueo sin reintento por correo** (en `development` desde el 2026-11-29: sacdia-backend #694, sacdia-app #300 y sacdia-admin #324). La edad es autodeclarada: antes bastaba reenviar la misma petición con otro año de nacimiento. Ahora un intento por debajo de la edad mínima deja **el correo bloqueado 24 horas** (`RegistrationAgeBlockService`, `src/common/age/registration-age-block.service.ts`).
 
 | Dónde | Qué hace el bloqueo |
 | --- | --- |
@@ -3398,7 +3398,7 @@ Fase 8 (ejecutada en código el 2026-10-09; mergeada en `development` con backen
 
 **Expiración**: el cron de membresía caduca las solicitudes `pending` tras `membership.pending_timeout_days` (8 por defecto). Para un dependiente con consentimiento **sin verificar** el plazo es de al menos **30 días** desde la creación (`max(configurado, 30)`), porque la ficha viaja por el tutor. Al verificar, el reloj **se reinicia**: el plazo base se cuenta desde `max(creación, verificación)`. El resto de solicitudes no cambia. El cron decide con `created_at` y la fecha de verificación, no con la columna `expires_at`.
 
-**Edad declarada** (Pendiente de merge (PRs sacdia-backend #694, sacdia-app #300 y sacdia-admin #324)). La edad con la que se registra un adulto es autodeclarada y el revisor aprobaba sin verla. Cada ítem de `GET .../membership-requests` (y de `GET /coordination/me/consent-pending`, que usa el mismo presentador) trae ahora dos campos:
+**Edad declarada** (en `development` desde el 2026-11-29: sacdia-backend #694, sacdia-app #300 y sacdia-admin #324). La edad con la que se registra un adulto es autodeclarada y el revisor aprobaba sin verla. Cada ítem de `GET .../membership-requests` (y de `GET /coordination/me/consent-pending`, que usa el mismo presentador) trae ahora dos campos:
 
 | Campo | Tipo | Significado |
 | --- | --- | --- |
