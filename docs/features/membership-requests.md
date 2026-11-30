@@ -51,7 +51,7 @@ Detalle completo, rutas y decisiones: [family-profiles.md](family-profiles.md).
 
 ### Edad declarada del solicitante adulto
 
-> Pendiente de merge (PRs sacdia-backend #694, sacdia-app #300 y sacdia-admin #324).
+> En `development` desde el 2026-11-29 (sacdia-backend #694, sacdia-app #300 y sacdia-admin #324). No promovido a `main`.
 
 La edad con la que se registra un adulto es autodeclarada. El único control humano es quien aprueba la solicitud, y hasta ahora aprobaba sin ver esa edad.
 
