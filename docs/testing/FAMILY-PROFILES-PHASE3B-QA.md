@@ -1,6 +1,6 @@
 # QA de perfiles familiares, Fase 3b (dispositivo vinculado de menores de 13 años)
 
-**Estado**: EJECUTADO PARCIALMENTE el 2026-10-20: QA de API (12 escenarios, sin errores) y QA en simulador (iPhone 17 Pro, iOS 26, todo PASS). Los escenarios sin resultado siguen en «Pendiente» (ver «Resultados de la corrida»)
+**Estado**: EJECUTADO PARCIALMENTE el 2026-10-20: QA de API (12 escenarios, sin errores) y QA en simulador (iPhone 17 Pro, iOS 26, todo PASS). Los escenarios sin resultado siguen en «Pendiente» (ver «Resultados de la corrida»). **Actualizado el 2026-12-01**: el teléfono vinculado ahora usa la app de los adultos y tiene más scopes (backend #696, app #301, #302 y #303); ver «Cambios posteriores a la corrida (2026-12-01)». Los resultados del 2026-10-20 describen la cáscara propia del dispositivo, que ya no existe
 **Fecha del plan y de la corrida**: 2026-10-20
 **Rama**: `feat/family-profiles-phase3` (backend), Pendiente de merge (PR #531 de sacdia-backend)
 **Contrato a probar**: `docs/api/ENDPOINTS-LIVE-REFERENCE.md`, «Dispositivo vinculado de menores de 13 años (Fase 3b)». Esquema: `docs/database/SCHEMA-REFERENCE.md`, «Dispositivos vinculados (Fase 3b)».
@@ -79,7 +79,16 @@ Arreglos previos al QA, ya reflejados en el contrato y en estas pruebas: avisos 
 
 1. El texto de ayuda bajo «Nombre de este teléfono» aparece truncado con «…».
 2. La tarjeta de clase muestra el rango de años «2026–2026».
-3. El icono de campana de la pestaña Avisos no hace nada visible en un dispositivo.
+3. El icono de campana de la pestaña Avisos no hace nada visible en un dispositivo. (Obsoleto desde app #303: ya no hay pestaña «Avisos»; la campana del inicio abre la bandeja.)
+
+### Cambios posteriores a la corrida (2026-12-01)
+
+El código cambió después del 2026-10-20 y el guion de arriba se leyó contra el comportamiento anterior:
+
+- **Backend #696**: `DEVICE_SCOPES` suma `honors:write`, `achievements:read` y `certificates:import`. La evidencia de especialidades, los logros y la carga por certificado dejan de ser 403 para el dispositivo (C3, C10 a C13). `PermissionsGuard` niega a un `linked_device` los recursos de usuario ajenos.
+- **App #301, #302 y #303**: no hay `DeviceShell` ni `DeviceHomeView` ni rutas `/device/home|classes|agenda|inbox`. El teléfono usa la cáscara adulta con cuatro pestañas, la lista blanca de `device_route_policy.dart` y «Desvincular este teléfono» en Ajustes. Los escenarios K que hablan de «Inicio del dispositivo», «Agenda» o «Avisos» ahora se prueban sobre esas pantallas.
+
+**Simulador, 2026-12-01** (backend local en `development` con #696; teléfono vinculado de un menor del club 13): la cáscara adulta con 4 pestañas; el inicio; la campana abre la bandeja; Perfil y Ajustes con «Desvincular este teléfono»; desvincular con cancelar y con confirmar (el servidor revoca con `device_logout`); revocación del tutor con la app en segundo plano, al volver aparece la pantalla de vinculación con el aviso; inscribirse a una especialidad, modo en la app y avance de requisitos; lista de logros y lista de cargas por certificado; ningún 4xx originado en el dispositivo. **No se ejercitó**: la subida de evidencia de una especialidad ni el envío de una carga por certificado. Esta corrida no cambia el estado de ningún otro escenario de la tabla.
 
 ## Escenarios
 
@@ -121,13 +130,17 @@ Notación: **T** = tutor verificado, **T2** = segundo tutor verificado, **Tp** =
 | --- | --- | --- | --- |
 | C1 | D lee: `GET /users/{M}`, `/users/{M}/classes`, `/users/{M}/classes/{id}/progress`, `/users/{M}/honors`, `/notifications/history`, `/dashboard/summary`, `/qr/me` | 200 (sujeto al RBAC y a los datos de M) | Verificado solo por API (lecturas permitidas 200; no se anotó cada ruta) |
 | C2 | D: `GET /users/{M}/allergies`, `PATCH /users/{M}`, `PATCH /auth/me/context`, `GET /clubs`, `GET /auth/sessions`, `DELETE /auth/me`, `GET /guardianships/me/dependents`, `GET /users/me/notification-preferences`, `POST /fcm-tokens` (legado) | 403 `PRINCIPAL_SCOPE_DENIED` con `kind: "linked_device"` (el detalle solo fuera de producción) | Verificado solo por API (403 `PRINCIPAL_SCOPE_DENIED`; no se anotó cada ruta) |
-| C3 | D: subir, enlazar o borrar evidencia de una **especialidad** (`POST /users/{M}/honors/{h}/files`, `.../requirements/{r}/evidence/upload`, `.../link`, `DELETE .../evidence/{e}`) | 403 `PRINCIPAL_SCOPE_DENIED` (rutas `honors:write`) | Pendiente |
+| C3 | D: subir, enlazar o borrar evidencia de una **especialidad** de M (`POST /users/{M}/honors/{h}/files`, `.../requirements/{r}/evidence/upload`, `.../link`, `DELETE .../evidence/{e}`) | Desde backend #696: 2xx (`honors:write`) y los tutores verificados reciben `family:evidence_uploaded`. Antes de #696: 403 `PRINCIPAL_SCOPE_DENIED` | Pendiente (la subida de evidencia de especialidad no se ejercitó el 2026-12-01) |
 | C4 | D con `X-Acting-For: {cualquier UUID}` en cualquier ruta | 403 `ACTING_FOR_FORBIDDEN` | Verificado solo por API (403 `ACTING_FOR_FORBIDDEN`) |
 | C5 | D: `GET /clubs/{id}/activities` y `GET /activities/{id}` de una actividad con asistentes y RSVP | Las respuestas **no** contienen `attendees`, `rsvp` ni `attendee_profiles`; el resto del payload es igual al de un adolescente. `GET /activity-series/{id}` responde 200 | Pendiente |
 | C6 | D: `GET /qr/member/token`, `/qr/me/card`, `/qr/me/card.pdf` | 200 | Pendiente |
 | C7 | D: `GET /users/me/supervision` | 200 con `status: null` | Pendiente |
 | C8 | Token con las dos audiencias, con la audiencia de dispositivo como arreglo, firmado con otra clave, `alg: none`, y un token de acceso con un claim `dev` inventado | Los cinco: 401 (`GUARD_JWT_UNAUTHORIZED` o el de firma inválida); ninguno autentica como dispositivo | Pendiente |
 | C9 | Un token de dispositivo cuyo `sid` es de una sesión de usuario o no existe | 401 | Pendiente |
+| C10 | D: `GET /achievements/me`, `/achievements/categories` y `GET /achievements` (`achievements:read`); `GET /achievements/{id}` (`member:read`) | 200 en las tres primeras; 403 `PRINCIPAL_SCOPE_DENIED` en el detalle | Parcial: la lista de logros se abrió en el simulador el 2026-12-01 sin 4xx; el detalle y el resto no se probaron por API |
+| C11 | D: rutas de `/certificate-bulk-imports*` y `GET /certificate-import-institutional-requests` (`certificates:import`) | 200 o el error de negocio de la ruta; nunca `PRINCIPAL_SCOPE_DENIED` | Parcial: la lista de cargas se abrió en el simulador el 2026-12-01 sin 4xx; **no se envió** ninguna carga por certificado |
+| C12 | D: `honors:write` o `/users/{X}/...` sobre un usuario que no es M, con un rol de club de M que tenga el permiso | 403 `GUARD_PERMISSION_DENIED` (un `linked_device` solo actúa sobre sus propios datos) | Pendiente |
+| C13 | D: `POST .../honors/{h}/instructor-proposal` | 403 `PRINCIPAL_SCOPE_DENIED` (`member:write`) | Pendiente |
 
 ### D. Evidencia de clases y aviso al tutor
 
@@ -217,7 +230,7 @@ Notación: **T** = tutor verificado, **T2** = segundo tutor verificado, **Tp** =
 
 | ID | Escenario | Esperado | Resultado |
 | --- | --- | --- | --- |
-| K1 | El tutor genera el QR, el simulador del menor lo escanea (`sacdia://pair?t=`) | El teléfono pasa al modo dispositivo y muestra Inicio, Clases, Agenda y Avisos | Verificado en simulador con el enlace profundo (no se escaneó el QR); la etiqueta por defecto fue el modelo del dispositivo |
+| K1 | El tutor genera el QR, el simulador del menor lo escanea (`sacdia://pair?t=`) | El teléfono pasa al modo dispositivo y muestra la app de los adultos con Inicio, Clases, Actividades y Perfil (desde app #303; antes: Inicio, Clases, Agenda y Avisos) | Verificado en simulador con el enlace profundo (no se escaneó el QR); la etiqueta por defecto fue el modelo del dispositivo |
 | K2 | El menor sube una evidencia de clase y la envía | El tutor recibe el push «{nombre} subió evidencia» | Verificado en simulador hasta la bandeja del tutor («Sofi subió evidencia»); el push al teléfono del tutor no se comprobó |
 | K3 | Un push de club | Llega al dispositivo y al tutor (con la etiqueta) | Pendiente |
 | K4 | Agenda | Sin nombres de asistentes | Parcial: estado vacío de Agenda verificado en simulador; sin actividades no se pudo comprobar la ausencia de asistentes |

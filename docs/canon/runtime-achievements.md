@@ -156,6 +156,8 @@ User-facing (JWT requerido):
 - `GET /api/v1/achievements/categories` — categorías activas ordenadas por `display_order`;
 - `GET /api/v1/achievements/:achievementId` — detalle con progreso y masking.
 
+Scopes de acting-for (backend #696): `GET /achievements`, `/achievements/me` y `/achievements/categories` llevan `@ActingScope('achievements:read')`, que tienen el adolescente activo y el teléfono vinculado de un menor; el detalle conserva `member:read`.
+
 Admin (JWT + `GlobalRoles(admin|super-admin)` + permiso `achievements:manage`):
 
 - stats, categorías CRUD, achievements CRUD, upload de badge (`POST /:achievementId/image`, multipart, ≤2 MB, PNG/SVG/WebP), evaluación retroactiva.
