@@ -23,6 +23,7 @@ La feature existe en backend, admin, app movil y base de datos. Los endpoints es
   - `GET /api/v1/achievements/me` - resumen del usuario + logros agrupados con progreso por logro
   - `GET /api/v1/achievements/categories` - categorias activas ordenadas por `display_order`
   - `GET /api/v1/achievements/:achievementId` - detalle de un logro con progreso del usuario y masking de secretos si corresponde
+  - Scopes de acting-for (backend #696): las tres primeras llevan `@ActingScope('achievements:read')` (adolescente activo y dispositivo vinculado; antes `member:read`); el detalle sigue con `member:read`. Ver `docs/api/ENDPOINTS-LIVE-REFERENCE.md`, «Scopes de la Fase 3a».
 - **Admin surface bajo JWT + `GlobalRoles(admin|super_admin)` + permiso `achievements:manage`**:
   - `GET /api/v1/admin/achievements/stats`
   - `GET|POST /api/v1/admin/achievements/categories`

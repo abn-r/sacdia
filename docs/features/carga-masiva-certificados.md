@@ -43,6 +43,8 @@ OCR propone, el miembro confirma y Campo Local valida. La aprobacion aplica a la
 
 El alta, el `PATCH` y el borrado de filas (`POST`/`DELETE .../items`), y los archivos (`files/presign`, `files/:fileId/confirm`, `files/:fileId/download`, `DELETE files/:fileId`) están en `docs/api/ENDPOINTS-LIVE-REFERENCE.md`. Instructores: `GET /api/v1/instructor-candidates?q=` (módulo `src/instructors`, compartido con «Mis especialidades»).
 
+Desde backend #696 el teléfono vinculado de un menor de 13 años también usa estas rutas (y `GET /certificate-import-institutional-requests`): todas llevan `@ActingScope('certificates:import')`, que solo tiene el dispositivo vinculado. En la app, la carga por certificado se abre desde el teléfono con la lista blanca de `device_route_policy.dart`. El envío de una carga desde un teléfono vinculado no se ha probado en vivo.
+
 ### Endpoints admin
 
 | Metodo | Path | Descripcion |

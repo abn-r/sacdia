@@ -237,6 +237,8 @@ Controladores: `UserHonorsController` y `UserHonorRequirementsController`.
 - `PATCH /users/:userId/honors/:honorId/requirements/progress/batch`
 - Endpoints de evidencia por requisito: upload/link/list/delete.
 
+Acceso del teléfono vinculado (backend #696): el dispositivo de un menor de 13 años trabaja sus propias especialidades (`honors:write`: inscribirse, avance de requisitos y evidencia; los tutores verificados reciben `family:evidence_uploaded` al subir evidencia). La propuesta de instructor (`member:write`) sigue denegada y la app la oculta. Sobre usuarios ajenos, `PermissionsGuard` responde 403 `GUARD_PERMISSION_DENIED`.
+
 ### Workflow de validacion
 
 Servicio canonico: `HonorValidationWorkflowService`.
