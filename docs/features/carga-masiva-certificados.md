@@ -45,6 +45,8 @@ El alta, el `PATCH` y el borrado de filas (`POST`/`DELETE .../items`), y los arc
 
 Desde backend #696 el teléfono vinculado de un menor de 13 años también usa estas rutas (y `GET /certificate-import-institutional-requests`): todas llevan `@ActingScope('certificates:import')`, que solo tiene el dispositivo vinculado. En la app, la carga por certificado se abre desde el teléfono con la lista blanca de `device_route_policy.dart`. El envío de una carga desde un teléfono vinculado no se ha probado en vivo.
 
+Pendiente de merge (sacdia-backend PR #699): `certificates:import` pasa también a `GUARDIAN_VERIFIED_SCOPES` y `TEEN_SCOPES`, así que el tutor con consentimiento verificado y el adolescente activo usan la carga por certificado; el tutor pendiente, el adolescente pendiente y la edad desconocida siguen sin él. Un miembro normal no necesita permiso: el controlador es `@SkipPermissions` y todo se resuelve con `req.user.sub`; al actuar, es la cuenta del menor.
+
 ### Endpoints admin
 
 | Metodo | Path | Descripcion |
