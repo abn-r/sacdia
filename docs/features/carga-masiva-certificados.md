@@ -43,9 +43,9 @@ OCR propone, el miembro confirma y Campo Local valida. La aprobacion aplica a la
 
 El alta, el `PATCH` y el borrado de filas (`POST`/`DELETE .../items`), y los archivos (`files/presign`, `files/:fileId/confirm`, `files/:fileId/download`, `DELETE files/:fileId`) están en `docs/api/ENDPOINTS-LIVE-REFERENCE.md`. Instructores: `GET /api/v1/instructor-candidates?q=` (módulo `src/instructors`, compartido con «Mis especialidades»).
 
-Desde backend #696 el teléfono vinculado de un menor de 13 años también usa estas rutas (y `GET /certificate-import-institutional-requests`): todas llevan `@ActingScope('certificates:import')`, que solo tiene el dispositivo vinculado. En la app, la carga por certificado se abre desde el teléfono con la lista blanca de `device_route_policy.dart`. El envío de una carga desde un teléfono vinculado no se ha probado en vivo.
+Desde backend #696 el teléfono vinculado de un menor de 13 años también usa estas rutas (y `GET /certificate-import-institutional-requests`): todas llevan `@ActingScope('certificates:import')`, que también tienen el tutor con consentimiento verificado y el adolescente activo (ver abajo). En la app, la carga por certificado se abre desde el teléfono con la lista blanca de `device_route_policy.dart`. El envío de una carga desde un teléfono vinculado no se ha probado en vivo.
 
-Pendiente de merge (sacdia-backend PR #699): `certificates:import` pasa también a `GUARDIAN_VERIFIED_SCOPES` y `TEEN_SCOPES`, así que el tutor con consentimiento verificado y el adolescente activo usan la carga por certificado; el tutor pendiente, el adolescente pendiente y la edad desconocida siguen sin él. Un miembro normal no necesita permiso: el controlador es `@SkipPermissions` y todo se resuelve con `req.user.sub`; al actuar, es la cuenta del menor.
+Desde backend #699, `certificates:import` también está en `GUARDIAN_VERIFIED_SCOPES` y `TEEN_SCOPES`: el tutor con consentimiento verificado y el adolescente activo usan la carga por certificado. El tutor pendiente, el adolescente pendiente y la edad desconocida siguen sin él. Un miembro normal no necesita permiso: el controlador es `@SkipPermissions` y todo se resuelve con `req.user.sub`; al actuar, es la cuenta del menor.
 
 ### Endpoints admin
 
