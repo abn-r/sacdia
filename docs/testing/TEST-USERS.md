@@ -1,7 +1,7 @@
 # Usuarios de prueba — rama de desarrollo
 
 **Estado**: ACTIVE
-**Actualizado**: 2026-11-19
+**Actualizado**: 2026-12-02
 **Fuente**: `sacdia-backend/prisma/seeds/test-users.seed.ts`
 
 Un usuario por rol administrativo para probar flujos RBAC. Solo para la base de desarrollo de Neon: no ejecutar el seed contra `preproduction` ni producción.
@@ -41,6 +41,7 @@ Asignados en `users_roles`. Todos tienen acceso al panel (`access_panel = true`)
 | `director-union@sacdia.com` | `director-union` | Unión `20` |
 | `assistant-union@sacdia.com` | `assistant-union` | Unión `20` |
 | `admin-test@sacdia.com` | `admin` | Ancla en la unión `20` (solo `super-admin` es global) |
+| `assistant-admin-test@sacdia.com` | `assistant-admin` | Ancla en la unión `20`, como `admin-test`. Pendiente de merge (sacdia-backend PR #700); la cuenta ya existe en la base de desarrollo |
 | `director-dia@sacdia.com` | `director-dia` | División de la unión `20` |
 | `assistant-dia@sacdia.com` | `assistant-dia` | División de la unión `20` |
 | `general-coordinator@sacdia.com` | `general-coordinator` | Campo local `4`; el seed le crea una asignación GENERAL sobre el campo local |
@@ -68,8 +69,9 @@ Si el cupo de un rol ya está ocupado, el seed no se detiene: avisa con `⚠ …
 ## Notas
 
 - Los IDs (`LOCAL_FIELD_ID = 4`, `UNION_ID = 20`, `CLUB_SECTION_ID = 1`, `YEAR_ID = 1`) son constantes del seed y dependen de los datos de la base de desarrollo. La sección de `director-club` es la única que se calcula al ejecutar el seed.
-- El seed no crea usuarios para `super-admin`, `assistant-admin` (el rol existe en la base de desarrollo desde la remediación RBAC de 2026-11, pero el seed aún no crea un usuario), `deputy-director`, `secretary-treasurer`, `instructor` ni `member`. Para esos roles, usa los datos de `prisma/seeds/core.ts` (`pnpm prisma:seed:core`, solo rama de desarrollo) o crea la asignación a mano.
+- El seed no crea usuarios para `super-admin`, `deputy-director`, `secretary-treasurer`, `instructor` ni `member`. Para esos roles, usa los datos de `prisma/seeds/core.ts` (`pnpm prisma:seed:core`, solo rama de desarrollo) o crea la asignación a mano.
 - Los permisos de cada rol vienen de `prisma/seeds/role-permissions.seed.sql`.
+- `assistant-admin` es alias de `admin` en los guards de roles (`global-role-aliases.ts`), pero no en todas las capabilities: `users.manage_in_scope` y `users.update_admin_fields` no se le conceden. `assistant-admin-test@sacdia.com` sirve para comprobar esas diferencias.
 
 Para comprobarlos en la base:
 
