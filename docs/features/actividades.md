@@ -49,9 +49,10 @@ Las series recurrentes materializan de inmediato copias independientes (cada N d
 ### App Movil
 - **Pantallas**: `ActivitiesListView` (agenda), `ActivityDetailView`, `CreateActivityView`, `EditActivityView`, `LocationPickerView` y, desde el rediseño de sacdia-app #274, `ActivityAttendanceView`, `ActivityMyQrView` y `ActivityManualAttendanceView`
 - Mismo interruptor de repeticion y preview al crear. El detalle no muestra acciones de serie
-- Incluye selector de ubicacion en mapa (LocationPickerView)
+- Incluye selector de ubicacion en mapa (LocationPickerView). En una actividad virtual el campo de lugar no se muestra (ver «Lugar de una actividad virtual»)
 - `ActivitiesListView` resuelve `clubId` desde `clubContextProvider` (bug de hardcodeo a 1 corregido)
 - El listado pide todas las páginas de `GET /clubs/:clubId/activities` (el API devuelve 20 por defecto). Sin eso, la vista de todas se corta en las actividades más recientes
+- Sin conexión (o con el servidor inalcanzable), la agenda muestra «Sin conexión» con ícono de wifi tachado y «Reintentar», en lugar del error genérico de carga. El datasource conserva `ConnectionException`, el repositorio la devuelve como `ConnectionFailure` y la vista la reconoce con `isConnectivityError` (`lib/core/errors/user_error_message.dart`). El detalle y el formulario aún muestran el mensaje genérico. Pendiente de merge (sacdia-app PR #313)
 - Al crear se elige el público: toda la sección, directiva, o clases. Por defecto, todas las clases de las secciones elegidas. En conjunta se listan las clases de esas secciones con su logo. `audience=board` la ven solo director, subdirector, secretario, tesorero y secretario-tesorero. `audience=classes` la ven quienes están en una clase marcada y también la directiva de la sección, para poder operarla
 - El listado y el detalle muestran para quién es. En clases se ven el logo y el nombre (`audience_classes`)
 - Edicion y eliminacion de actividades disponibles en la vista de detalle (`EditActivityView` + confirmacion de borrado)
@@ -65,7 +66,7 @@ Las series recurrentes materializan de inmediato copias independientes (cada N d
 - `classes` — secciones/clases asociadas a la actividad
 - `additionalData` — datos extra sin esquema fijo
 - `creatorName`, `creatorImage` — datos del organizador
-- Getters computados: `isPast` (actividad ya ocurrio), `hasVirtualLink` (tiene link de videoconferencia), `hasLocation` (tiene coordenadas validas)
+- Getters computados: `isPast` (actividad ya ocurrio), `hasVirtualLink` (tiene link de videoconferencia), `hasLocation` (tiene coordenadas validas; (0, 0) no cuenta como ubicación)
 
 **Rediseño del flujo (sacdia-app #274, 2026-11-19):**
 
@@ -121,22 +122,23 @@ La agenda (`ActivitiesListView`) y el formulario de crear y editar conservan su 
 ## Requisitos funcionales
 
 1. Un miembro con rol director, subdirector, secretario o consejero debe poder crear actividades para su club; el boton de creacion debe ocultarse para usuarios sin ese permiso/rol
-2. Las actividades deben tener nombre, descripcion, fecha/hora, tipo y ubicacion opcional
+2. Las actividades deben tener nombre, descripcion, fecha/hora, tipo y ubicacion (obligatoria para el API; en una actividad virtual el cliente envia el lugar convencional «Virtual», ver «Lugar de una actividad virtual»)
 3. El sistema debe permitir registrar asistencia de miembros a cada actividad
 4. El listado de actividades debe filtrarse por club y mostrarse en orden cronologico
 5. Las actividades deben poder desactivarse (soft delete) sin perder datos historicos
 6. El catalogo de tipos de actividad (`GET /catalogs/activity-types`) debe estar disponible para clasificar actividades
-7. La app debe permitir seleccionar ubicacion geografica en un mapa al crear una actividad
+7. La app debe permitir seleccionar ubicacion geografica en un mapa al crear una actividad presencial o hibrida; en una virtual no se pide lugar
 8. El panel admin debe ofrecer gestion completa de actividades por club
 
 ## Decisiones de diseno
 
 - **Soft delete**: Las actividades se desactivan, no se eliminan fisicamente
 - **Autorizacion por rol de club**: Solo roles operativos (director, subdirector, secretary, counselor) pueden crear actividades; la lectura es abierta a miembros con JWT. La app oculta el boton de creacion si el usuario no tiene el permiso `activities:create` ni alguno de esos roles legacy
-- **Campo `image` opcional en `CreateActivityDto`**: El campo `image` es opcional (`@IsOptional()`) — solo aplica para actividades virtuales. En el DTO de actualizacion (`UpdateActivityDto`) tambien es opcional
+- **Campo `image` opcional en `CreateActivityDto`**: El campo `image` es opcional (`@IsOptional()`) — solo aplica para actividades virtuales. En el DTO de actualizacion (`UpdateActivityDto`) tambien es opcional. La app ya no exige imagen al crear una actividad virtual; el selector de imagen queda como campo opcional. Pendiente de merge (sacdia-app PR #313)
 - **Asistencia confirmada no es self-service**: En presencial e híbrido la asistencia la registran usuarios autorizados via QR (`attendance:manage` o roles operacionales de club), a mano desde la app con la lista de `attendance-roster`, o desde el panel admin (`POST /activities/:id/attendance`). En virtual (`platform = 1`) el QR no registra asistencia. El miembro marca intención en `activities.rsvp` (`going` = hará lo posible, `not_going` = no asistirá, reversible). Esa intención no escribe `attendees` ni emite `activity.attended`. Quien tiene `attendance:manage` confirma la asistencia real entre todos los miembros activos de las secciones de la actividad, aunque hayan dicho que no irían
 - **BottomSheetPicker en formularios**: El formulario de creacion de actividad adopta `BottomSheetPicker` en lugar de `SacDropdownField` para la seleccion de tipo y seccion, alineandose con el patron de pickers del resto de la app
 - **Geolocalizacion**: La app implementa seleccion de ubicacion en mapa (LocationPickerView) usando `google_maps_flutter` + `geolocator`. El backend almacena coordenadas en campos `lat`/`longitude` del modelo. En el detalle, presencial e híbrido con coordenadas muestran una tarjeta de mapa bajo el encabezado, antes de los detalles; virtual no muestra mapa. La migracion de `flutter_map` a `google_maps_flutter` requiere API keys configuradas en `ios/Runner/AppDelegate.swift` y `android/app/src/main/AndroidManifest.xml`
+- **Lugar de una actividad virtual** (sacdia-app #312): una actividad virtual (`platform = 1`) no pide lugar en el mapa; al crear y al editar, el campo de lugar se oculta mientras la modalidad es Virtual. `CreateActivityDto` sigue exigiendo `lat`, `long` y `activity_place` y las columnas de `activities` no admiten nulos, asi que la app envia `activity_place: "Virtual"` con `lat: 0` y `long: 0`. Es la misma convencion del panel admin (`VIRTUAL_PLACE = "Virtual"` y `hasRealCoordinates` en `sacdia-admin/src/lib/activities/form.ts`): ambos clientes comparten el valor y tratan (0, 0) como «sin ubicacion», no como un pin. En la app la logica vive en `lib/features/activities/presentation/utils/activity_place.dart` (`activityPlaceFields`, `hasRealCoordinates`, `kVirtualActivityPlace`). Al editar, el lugar solo se precarga si las coordenadas son reales; por eso una actividad virtual que se cambia a presencial o hibrida vuelve a pedir un lugar real. El detalle ya ocultaba el mapa en virtual y no cambio
 - **URLs privadas no bloqueantes**: Las imagenes privadas de actividades y perfiles se firman con R2 cuando la configuracion esta disponible. Si R2 no puede firmar una URL en lectura, el backend registra un warning y devuelve el valor almacenado para no romper listados, dashboard ni detalle por un asset no critico.
 - **Tipos de actividad**: Separados en tabla catalogo `activity_types` para permitir administracion independiente
 - **Instancias**: El modelo `activity_instances` se usa para actividades conjuntas (multiples secciones). Ver [actividades-conjuntas](actividades-conjuntas.md)
