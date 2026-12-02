@@ -41,7 +41,7 @@ Asignados en `users_roles`. Todos tienen acceso al panel (`access_panel = true`)
 | `director-union@sacdia.com` | `director-union` | Unión `20` |
 | `assistant-union@sacdia.com` | `assistant-union` | Unión `20` |
 | `admin-test@sacdia.com` | `admin` | Ancla en la unión `20` (solo `super-admin` es global) |
-| `assistant-admin-test@sacdia.com` | `assistant-admin` | Ancla en la unión `20`, como `admin-test`. Pendiente de merge (sacdia-backend PR #700); la cuenta ya existe en la base de desarrollo |
+| `assistant-admin-test@sacdia.com` | `assistant-admin` | Ancla en la unión `20`, como `admin-test` |
 | `director-dia@sacdia.com` | `director-dia` | División de la unión `20` |
 | `assistant-dia@sacdia.com` | `assistant-dia` | División de la unión `20` |
 | `general-coordinator@sacdia.com` | `general-coordinator` | Campo local `4`; el seed le crea una asignación GENERAL sobre el campo local |
