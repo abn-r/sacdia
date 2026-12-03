@@ -21,7 +21,7 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
 - **Service**: `src/clubs/clubs.service.ts`
 - **Guards**: JwtAuthGuard, PermissionsGuard, ClubRolesGuard
 - **14 endpoints**:
-  - `GET /api/v1/clubs` — Listar clubs
+  - `GET /api/v1/clubs` — Listar clubs. Sin `scope` es el directorio del post-registro (amplio para quien no tiene rol territorial). Con `scope=managed`, el listado de gestión que pide el panel: coordinadores, pastor y roles de club ven solo los clubes que cubren (secciones asignadas, distritos, su club); los roles territoriales reciben su recorte en ambos modos.
   - `POST /api/v1/clubs` — Crear club y, en la misma transaccion, una fila de `club_sections` por cada `club_types` activo. Aventureros y Conquistadores son opcionales via `enabled_club_type_ids`. Guías Mayores (detectada por name/slug/code del catalogo, nunca por `club_type_id` numerico) queda `active=true` siempre: si se omite, el backend la inyecta. Array vacio es valido si el catalogo tiene GM; si no hay fila GM → `400 CLUB_SECTION_TYPES_REQUIRED`. Catalogo vacio o id inexistente → `400 CLUB_TYPE_NOT_FOUND`. No se inventa un id GM. El resto de tipos no enviados se crea inactivo. El distrito debe pertenecer al campo local y la iglesia al distrito; si no → `400 CLUB_LOCATION_MISMATCH`.
   - `GET /api/v1/clubs/:clubId` — Obtener club por ID
   - `PATCH /api/v1/clubs/:clubId` — Actualizar ficha del club (roles: director, deputy-director, secretary, secretary-treasurer; permiso `clubs:update`)

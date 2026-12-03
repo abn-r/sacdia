@@ -55,7 +55,10 @@ Reglas:
   `assistant-dia` (y `admin`/`assistant-admin` con ancla), el listado se
   recorta rol-primero. Un `localFieldId` / `districtId` / `churchId` fuera
   de alcance responde `403 GUARD_PERMISSION_DENIED` (no revela existencia).
-  Sin rol territorial, el listado sigue amplio. `GET /catalogs/{countries,divisions,unions,local-fields,districts,churches}` recorta al país del actor territorial; los roles de división, que abarcan varios países, se recortan a su división (`resolveActorCatalogRecorte`). Sin JWT o sin ese rol el directorio geográfico sigue completo. Un filtro fuera del recorte responde `403 GUARD_PERMISSION_DENIED`. El resto de `GET /catalogs/*` no se recorta.
+  Sin rol territorial, el listado sigue amplio, salvo con `scope=managed`
+  (listado de gestión del panel): coordinadores, pastor y roles de club
+  reciben solo los clubes que cubren con `clubs:read` (secciones asignadas,
+  distritos, su club); sin cobertura, lista vacía. `GET /catalogs/{countries,divisions,unions,local-fields,districts,churches}` recorta al país del actor territorial; los roles de división, que abarcan varios países, se recortan a su división (`resolveActorCatalogRecorte`). Sin JWT o sin ese rol el directorio geográfico sigue completo. Un filtro fuera del recorte responde `403 GUARD_PERMISSION_DENIED`. El resto de `GET /catalogs/*` no se recorta.
 - `@Public()` también salta el guard de permisos.
 - No promover un lint que prohíba `@SkipPermissions`: es el opt-out documentado.
 - Desde 2026-11-04 el guard no resuelve el scope por sí mismo: despacha cada `type` de `@AuthorizationResource` a una policy de `src/common/authorization/policies/` (registry tipado; un tipo sin policy no compila) y el `bind` de tenant a `TenantBindingEnforcer`. `@RequirePermissions` acepta solo `PermissionKey` del catálogo generado. Detalle en `docs/features/rbac.md`, «Motor de políticas».
