@@ -14,7 +14,7 @@ contacto: sacdia.app@gmail.com
 Última actualización: **26 de octubre de 2026** (borrador de la versión 2.0.0-family; la versión publicada hoy sigue siendo la 1.0.0-store del 30 de junio de 2026)
 Contacto de privacidad: **sacdia.app@gmail.com**
 
-> **BORRADOR — requiere revisión del usuario o de un abogado.** Pendiente de merge (PR #531 de sacdia-backend).
+> **BORRADOR — requiere revisión del usuario o de un abogado.**
 > Este texto es la versión **2.0.0-family**: cuentas supervisadas para adolescentes de 13 a 17 años (Fase 3 de perfiles familiares). Las secciones marcadas con este mismo aviso cambiaron respecto de la 1.0.0-store: §2.1, §2.4, §2.8, §6 (Fase 3, 2026-10-19) y §1, §2.3, §4, §7 (mejoras P0 del benchmark legal `BENCHMARK-2026-10-26.md`, 2026-10-26). El resto no cambió. La constante de versión del backend (`legal-documents.constants.ts`) pasa a `2.0.0-family` solo después de que este texto se apruebe y se publique en `https://sacdia.com/privacy`.
 > Este borrador contiene marcadores `[PENDIENTE: ...]` en §1 (identidad y domicilio del responsable). No se publica con marcadores: la puerta de publicación del `README.md` debe verificar también `rg "\[PENDIENTE:" docs/legal/aviso-de-privacidad.md docs/legal/terminos-y-condiciones.md`.
 
