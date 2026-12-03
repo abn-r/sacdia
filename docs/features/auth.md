@@ -139,7 +139,7 @@ La gestion de sesiones permite listar sesiones activas y cerrar sesiones individ
 El backend deriva el modo en cada lectura (`computeOnboardingMode`, `src/common/authorization/onboarding-mode.ts`); nunca se guarda y no hay cambio de esquema. Reglas, en orden (gana la primera):
 
 1. Al menos una asignación de club visible (`authorization.grants.club_assignments`: activa, pendiente, inactiva o vencida; las `designated` no cuentan) → `club`.
-2. Capability `app.clubless_surface` (`admin_panel.pastor_only`, `coordination.hub_view` o `supervision.app_view`: roles de Unión y División) → `club_exempt`. Ver [supervision-territorial.md](supervision-territorial.md).
+2. Capability `app.clubless_surface` (`admin_panel.pastor_only`, `coordination.hub_view` o `supervision.app_view`: roles de Unión y División) → `club_exempt`. `admin_panel.pastor_only` es «tiene `pastor` y ningún otro rol global salvo el base `user`»: desde backend #707, un pastor que se registró en la app y luego recibió el rol (`pastor` + `user`) también es solo pastor; antes resolvía a `panel_only`. Ver [supervision-territorial.md](supervision-territorial.md).
 3. Capability `admin_panel.access` (un rol global distinto de `user`) → `panel_only`.
 4. Cualquier otro caso → `club`. Un miembro que se registra solo, con el rol `user`, sigue eligiendo club.
 
@@ -183,7 +183,7 @@ El backend deriva el modo en cada lectura (`computeOnboardingMode`, `src/common/
 - **Admin sin UI MFA/OAuth/sesiones**: El panel admin implementa login/logout y refresh automatico, pero no tiene pantallas propias para MFA, OAuth ni gestion de sesiones.
 - **Semantica legacy de approval**: `PATCH /admin/users/:userId/approval` existe en backend por compatibilidad; el panel admin ya no lo consume ni muestra «Revisión administrativa» en el detalle de usuario.
 - **Admin approval endpoints**: `PATCH /admin/users/:userId/approval` y `PATCH /admin/users/:userId` estan verificados en ENDPOINTS-LIVE-REFERENCE (`src/admin/admin-users.controller.ts`). El panel solo usa el PATCH generico para flags de acceso/activo, y solo lo expone en Accesos a actores `admin` / `super-admin`.
-- **Límites conocidos del modo de ingreso**: (a) una cuenta con los roles `user` y `pastor` y sin club resuelve a `panel_only`, porque la regla del pastor exige que todos sus roles globales sean `pastor`; (b) una cuenta `panel_only` sin dependientes no puede dar de alta a su primer dependiente desde la app (solo un tutor existente conserva «Mi familia»); (c) las cuentas creadas desde el panel antes de este cambio que nunca verificaron el correo aparecen con `invitation_pending: true` y se pueden reinvitar.
+- **Límites conocidos del modo de ingreso**: (a) una cuenta `panel_only` sin dependientes no puede dar de alta a su primer dependiente desde la app (solo un tutor existente conserva «Mi familia»); (b) las cuentas creadas desde el panel antes de este cambio que nunca verificaron el correo aparecen con `invitation_pending: true` y se pueden reinvitar.
 - **Banderas de revision pendientes de formalizar**: menor sin tutor legal, nombre + fecha de nacimiento identicos a otro usuario, y nombres ofensivos.
 
 ## Prioridad y siguiente accion
