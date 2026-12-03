@@ -23,14 +23,14 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
 - **14 endpoints**:
   - `GET /api/v1/clubs` — Listar clubs. Sin `scope` es el directorio del post-registro (amplio para quien no tiene rol territorial). Con `scope=managed`, el listado de gestión que pide el panel: coordinadores, pastor y roles de club ven solo los clubes que cubren (secciones asignadas, distritos, su club); los roles territoriales reciben su recorte en ambos modos.
   - `POST /api/v1/clubs` — Crear club y, en la misma transaccion, una fila de `club_sections` por cada `club_types` activo. Aventureros y Conquistadores son opcionales via `enabled_club_type_ids`. Guías Mayores (detectada por name/slug/code del catalogo, nunca por `club_type_id` numerico) queda `active=true` siempre: si se omite, el backend la inyecta. Array vacio es valido si el catalogo tiene GM; si no hay fila GM → `400 CLUB_SECTION_TYPES_REQUIRED`. Catalogo vacio o id inexistente → `400 CLUB_TYPE_NOT_FOUND`. No se inventa un id GM. El resto de tipos no enviados se crea inactivo. El distrito debe pertenecer al campo local y la iglesia al distrito; si no → `400 CLUB_LOCATION_MISMATCH`.
-  - `GET /api/v1/clubs/:clubId` — Obtener club por ID
+  - `GET /api/v1/clubs/:clubId` — Obtener club por ID. Un coordinador entra en solo lectura si sus asignaciones cubren alguna sección activa del club; entonces `club_sections` trae solo esas secciones y `sections_scope` vale `covered` (`all` en otro caso)
   - `PATCH /api/v1/clubs/:clubId` — Actualizar ficha del club (roles: director, deputy-director, secretary, secretary-treasurer; permiso `clubs:update`)
   - `DELETE /api/v1/clubs/:clubId` — Desactivar club (roles: director)
   - `GET /api/v1/clubs/:clubId/sections` — Listar secciones (por defecto solo `active=true`; `?includeInactive=true` para gestion de director/admin). Sin columna `name`; el tipo viene en `club_types`.
   - `GET /api/v1/clubs/:clubId/sections/:sectionId` — Obtener seccion por ID
   - `POST /api/v1/clubs/:clubId/sections` — Camino residual para clubs pre-migracion si falta el tipo; 409 si el tipo ya existe. No acepta nombre propio.
   - `PATCH /api/v1/clubs/:clubId/sections/:sectionId` — Actualizar seccion; `active` es el unico switch de “este club opera esa seccion” para Aventureros y Conquistadores (roles: director, deputy-director, secretary, secretary-treasurer). Guías Mayores no se puede apagar: `400 CLUB_SECTION_MASTER_GUIDES_REQUIRED`. `active=true` en una GM inactiva (legado) esta permitido. `fee`, `souls_target` y meeting no se bloquean. El admin tambien bloquea el toggle en UI.
-  - `GET /api/v1/clubs/:clubId/sections/:sectionId/members` — Listar miembros de la seccion con rol y clase anual activa (`current_class`) resuelta desde `enrollments`; excluye a los menores dependientes congelados o purgados (`dependent_profiles.frozen_at` / `purged_at`), mientras que quienes no tienen perfil de dependiente (adultos y adolescentes con cuenta) siguen apareciendo; la purga termina sus asignaciones
+  - `GET /api/v1/clubs/:clubId/sections/:sectionId/members` — Un coordinador solo en las secciones que cubre. Listar miembros de la seccion con rol y clase anual activa (`current_class`) resuelta desde `enrollments`; excluye a los menores dependientes congelados o purgados (`dependent_profiles.frozen_at` / `purged_at`), mientras que quienes no tienen perfil de dependiente (adultos y adolescentes con cuenta) siguen apareciendo; la purga termina sus asignaciones
   - `POST /api/v1/clubs/:clubId/sections/:sectionId/roles` — Asignar rol a miembro (roles: director, subdirector, secretary)
   - `POST /api/v1/clubs/:clubId/sections/:sectionId/director-assignment` — Asignación inicial de director operativo del año indicado
   - `POST /api/v1/clubs/:clubId/sections/:sectionId/director-designation` — Preelegir director de un año futuro (`director_succession_plans`); header `Idempotency-Key`; no crea CRA `designated`
@@ -38,7 +38,7 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
   - `PATCH /api/v1/clubs/:clubId/sections/:sectionId/director-designation` — Reemplazar sucesor (`succession_id`, `version`, `successor_user_id`)
   - `DELETE /api/v1/clubs/:clubId/sections/:sectionId/director-designation` — Cancelar plan no activado (`successionId`, `version`)
   - `POST /api/v1/clubs/:clubId/sections/:sectionId/director-succession` — Destitucion del director en el **mismo** año que `current_assignment_id`
-  - `GET /api/v1/clubs/:clubId/leadership` — Liderazgo operativo: solo `status=active` del año eclesiastico vigente
+  - `GET /api/v1/clubs/:clubId/leadership` — Liderazgo operativo: solo `status=active` del año eclesiastico vigente. Para un coordinador, solo las secciones que cubre
   - `PATCH /api/v1/club-roles/:assignmentId` — Actualizar asignacion de rol
   - `DELETE /api/v1/club-roles/:assignmentId` — Remover rol de miembro
   - `GET /api/v1/clubs/:clubId/sections/:sectionId/class-counselor-assignments` — Listar responsables pedagógicos por clase

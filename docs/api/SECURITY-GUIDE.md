@@ -64,6 +64,12 @@ Reglas:
 - Desde 2026-11-04 el guard no resuelve el scope por sí mismo: despacha cada `type` de `@AuthorizationResource` a una policy de `src/common/authorization/policies/` (registry tipado; un tipo sin policy no compila) y el `bind` de tenant a `TenantBindingEnforcer`. `@RequirePermissions` acepta solo `PermissionKey` del catálogo generado. Detalle en `docs/features/rbac.md`, «Motor de políticas».
 - `PATCH /clubs/:clubId/sections/:sectionId` usa recurso `club_section`: la
   secretaría de la sección A no actualiza la sección B del mismo club.
+- Detalle de club para coordinadores (backend #703): `GET /clubs/:clubId`,
+  `/leadership` y `/sections/:sectionId/members` declaran `coordinatorSections`.
+  Un coordinador entra solo si sus asignaciones cubren una sección activa del
+  club (en miembros, esa sección), y la respuesta se recorta a las secciones
+  cubiertas (`sections_scope: "covered"`). `overview`, `history` y las
+  escrituras siguen en 403: el coordinador revisa, no administra el club.
 
 ---
 
