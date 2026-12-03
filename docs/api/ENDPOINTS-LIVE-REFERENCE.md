@@ -13,6 +13,9 @@
 **Auth detectada (development)**: Public 13 · JWT u Optional JWT 920 (cifras del 2026-11-04; no se recalcularon con el recuento de 2026-11-09)
 
 > [!NOTE]
+> **Modo solo pastor con el rol base 2026-12-03** (PR #707 de sacdia-backend, #327 de sacdia-admin y #317 de sacdia-app, mergeados en `development`): **sin endpoints nuevos**. `admin_panel.pastor_only` exigía que todos los roles globales fueran `pastor`; toda cuenta registrada desde la app tiene además `user`, así que un pastor promovido desde una cuenta registrada nunca entraba al modo. Ahora basta con `pastor` y ningún otro rol global salvo `user`. Cambia el contenido (no la forma) de `GET /auth/me` → `authorization.capabilities` y de `onboarding_mode` en `POST /auth/login`, `POST /auth/oauth/:provider/token`, `GET /auth/me` y `GET /users/:userId/post-registration/status`: una cuenta `pastor` + `user` sin club pasa de `panel_only` a `club_exempt` (con club sigue en `club`). En el panel, el pastor abre además las constancias de consejería y los registros anuales que su sidebar ya mostraba.
+
+> [!NOTE]
 > **Alta de usuarios dentro del territorio 2026-12-03** (PR #705 de sacdia-backend, mergeado en `development`): **sin endpoints nuevos**. `POST /admin/users` y la carga masiva (`POST /admin/users/bulk`, que llama al mismo alta por fila) solo comprobaban el nivel del rol: un director de Unión podía crear un `director-lf` en un Campo local de otra Unión. Ahora `AdminUsersService.assertCreateTerritory` corre antes de crear la cuenta en Better Auth:
 >
 > 1. País, Unión y Campo local deben existir y coincidir entre sí: 400 `USER_LOCAL_FIELD_INVALID`, `USER_UNION_INVALID`, `USER_LOCAL_FIELD_UNION_MISMATCH` o `USER_UNION_COUNTRY_MISMATCH` (códigos existentes).
@@ -1896,7 +1899,7 @@ Campo aditivo y snake_case, derivado en cada lectura (no se guarda; sin cambio d
 Reglas, en orden (gana la primera):
 
 1. Al menos una entrada en `authorization.grants.club_assignments` → `club`.
-2. Capability `app.clubless_surface` (`admin_panel.pastor_only` o `coordination.hub_view`) → `club_exempt`.
+2. Capability `app.clubless_surface` (`admin_panel.pastor_only`, `coordination.hub_view` o `supervision.app_view`) → `club_exempt`. `admin_panel.pastor_only`: rol `pastor` y ningún otro rol global salvo `user` (backend #707).
 3. Capability `admin_panel.access` (un rol global distinto de `user`) → `panel_only`.
 4. Cualquier otro caso → `club`.
 
