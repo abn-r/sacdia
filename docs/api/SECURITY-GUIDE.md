@@ -139,6 +139,23 @@ Estas rutas siguen bajo metadata legacy `users:*` y no forman parte del tiering 
 
 Cada bloque se expone solo si el actor tiene `family:read` o el fallback legacy `users:read_detail`.
 
+### Cuenta de otro usuario (contraseña, MFA, invitación)
+
+`POST /admin/users/:userId/password`, `DELETE /admin/users/:userId/mfa` y
+`POST /admin/users/:userId/invitation` pasan por
+`AdminUsersService.assertCanManageUserAccount` (backend #704):
+
+- el destino debe estar en el territorio del actor (404 `ADMIN_USER_NOT_FOUND` si no);
+- cada rol global activo del destino debe estar en
+  `accountManageableRoles(actor)` (403 `GUARD_PERMISSION_DENIED` si no). Son los
+  niveles de alta de usuarios; `assistant-admin` cuenta como `admin` y
+  `super-admin` gestiona además a `assistant-admin`.
+
+Ningún nivel gestiona su propio rol: un admin no toma la cuenta de otro admin ni
+de un super-admin, y nadie restablece la suya por esta vía (para eso está
+`POST /auth/update-password`). `GET /admin/users/:userId/mfa/status` aplica
+solo el recorte territorial.
+
 ---
 
 ## RBAC de progreso de clases
