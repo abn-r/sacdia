@@ -69,7 +69,7 @@ Contrato en [ENDPOINTS-LIVE-REFERENCE.md](../api/ENDPOINTS-LIVE-REFERENCE.md), Â
 - **1 pagina funcional**: `/dashboard/requests/membership`
 - Permite seleccionar seccion activa, listar pendientes, ver rol/fecha/expiracion y ejecutar aprobar o rechazar. La columna de vencimiento muestra `effective_expires_at` (con un icono de ayuda mientras el consentimiento de un menor esta pendiente) y la columna de acciones queda fija a la derecha (`pending-members-table.tsx:58-61`, `:267-281`, `:70-78`)
 - Para menores sin cuenta (rama `feat/family-profiles`): insignia de consentimiento, aprobar deshabilitado mientras este pendiente y accion **Verificar** (`membership-consent-verify-dialog.tsx`) para ver o subir la ficha, confirmar y aprobar
-- La pagina obtiene secciones desde `GET /api/v1/clubs` y luego consume la superficie especifica de membership requests
+- La pagina obtiene secciones desde `GET /api/v1/clubs?scope=managed` (listado de gestiÃ³n, solo como respaldo para quien aprueba con rol global) y luego consume la superficie especifica de membership requests
 
 ### App Movil
 - **Feature verificada dentro de Members**: `MembersView` incluye tab de solicitudes de ingreso
