@@ -139,6 +139,26 @@ Estas rutas siguen bajo metadata legacy `users:*` y no forman parte del tiering 
 
 Cada bloque se expone solo si el actor tiene `family:read` o el fallback legacy `users:read_detail`.
 
+### Alta de usuarios dentro del territorio
+
+`POST /admin/users` y la carga masiva (`POST /admin/users/bulk`) pasan por
+`AdminUsersService.assertCreateTerritory` (backend #705) antes de crear la
+cuenta en Better Auth, después de comprobar el nivel del rol:
+
+- país, Unión y Campo local deben existir y coincidir entre sí (400
+  `USER_LOCAL_FIELD_INVALID`, `USER_UNION_INVALID`,
+  `USER_LOCAL_FIELD_UNION_MISMATCH` o `USER_UNION_COUNTRY_MISMATCH`);
+- el usuario nuevo debe quedar en el territorio que `resolveScope` da al actor,
+  el mismo que recorta la lista de usuarios (403
+  `ADMIN_USER_TERRITORY_OUT_OF_SCOPE` si no): División → una Unión de su
+  División; Unión → su Unión; Campo local → su Campo exacto.
+
+Solo `super-admin` crea en cualquier territorio o sin territorio. Sin esta
+regla, un director de Unión podía dar de alta a un director de Campo en otra
+Unión y entregarle poder sobre un Campo que no administra. En la carga masiva
+las filas rechazadas llevan `error_code` `TERRITORY_OUT_OF_SCOPE` o
+`TERRITORY_INVALID`.
+
 ### Cuenta de otro usuario (contraseña, MFA, invitación)
 
 `POST /admin/users/:userId/password`, `DELETE /admin/users/:userId/mfa` y
