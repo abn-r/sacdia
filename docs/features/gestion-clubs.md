@@ -25,7 +25,8 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
   - `POST /api/v1/clubs` — Crear club y, en la misma transaccion, una fila de `club_sections` por cada `club_types` activo. Aventureros y Conquistadores son opcionales via `enabled_club_type_ids`. Guías Mayores (detectada por name/slug/code del catalogo, nunca por `club_type_id` numerico) queda `active=true` siempre: si se omite, el backend la inyecta. Array vacio es valido si el catalogo tiene GM; si no hay fila GM → `400 CLUB_SECTION_TYPES_REQUIRED`. Catalogo vacio o id inexistente → `400 CLUB_TYPE_NOT_FOUND`. No se inventa un id GM. El resto de tipos no enviados se crea inactivo. El distrito debe pertenecer al campo local y la iglesia al distrito; si no → `400 CLUB_LOCATION_MISMATCH`.
   - `GET /api/v1/clubs/:clubId` — Obtener club por ID. Un coordinador entra en solo lectura si sus asignaciones cubren alguna sección activa del club; entonces `club_sections` trae solo esas secciones y `sections_scope` vale `covered` (`all` en otro caso)
   - `PATCH /api/v1/clubs/:clubId` — Actualizar ficha del club (roles: director, deputy-director, secretary, secretary-treasurer; permiso `clubs:update`)
-  - `DELETE /api/v1/clubs/:clubId` — Desactivar club (roles: director)
+  - `DELETE /api/v1/clubs/:clubId` — Desactivar club (`clubs:delete`: `super-admin`, `director-lf` y `assistant-lf`; el Campo local solo dentro de su territorio. Ya no exige el rol de club `director`, desde 2026-12-04)
+  - `POST /api/v1/clubs/:clubId/reactivate` — Reactivar club (200; mismo permiso y actores que `DELETE`)
   - `GET /api/v1/clubs/:clubId/sections` — Listar secciones (por defecto solo `active=true`; `?includeInactive=true` para gestion de director/admin). Sin columna `name`; el tipo viene en `club_types`.
   - `GET /api/v1/clubs/:clubId/sections/:sectionId` — Obtener seccion por ID
   - `POST /api/v1/clubs/:clubId/sections` — Camino residual para clubs pre-migracion si falta el tipo; 409 si el tipo ya existe. No acepta nombre propio.
@@ -49,6 +50,7 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
 ### Admin
 - **3 paginas funcionales**: clubs list, clubs/new, clubs/[id]
 - CRUD completo de clubs
+- Activar y desactivar (2026-12-04): el formulario de edición ya no tiene el interruptor «Activo» (el API rechaza `active` en `PATCH /clubs/:clubId`). El detalle del club muestra un botón **Desactivar** (o **Reactivar** si el club está inactivo) con diálogo de confirmación, solo con la capability `clubs.deactivate` (pantalla `clubs`, verbo `delete`: `super-admin`, `director-lf`, `assistant-lf`). Llama a `DELETE /clubs/:clubId` y `POST /clubs/:clubId/reactivate`; no borra nada y cada dirección se deshace con la otra.
 - Alta manual (`/dashboard/clubs/new`) e import masivo (`/dashboard/clubs/import`): el panel exige `clubs:create` (`canCreateClubs` + capabilities `clubs.create` / `clubs.bulk_create`). Seed: `admin`, `super-admin` y `assistant-admin` (wildcard de no-delete). `director-lf` / `assistant-lf` listan y gestionan clubs de su territorio; no crean. El API `POST /clubs` no tiene bypass de rol.
 - Import masivo (`.xlsx`/`.csv`): los CSV se leen como UTF-8 (con o sin BOM) y, si no lo son, como Windows-1252. Campo local, distrito e iglesia se buscan por nombre sin distinguir mayúsculas ni acentos; el distrito se busca dentro del campo local y la iglesia dentro del distrito. Tras importar, la vista previa se limpia para no reenviar las mismas filas.
 - Creacion de club con seleccion encadenada Campo Local > Distrito > Iglesia y checkboxes para habilitar tipos. Aventureros y Conquistadores son opcionales. Guías Mayores llega marcada, bloqueada y se envia siempre en `enabled_club_type_ids` (checkbox deshabilitado + hidden; el payload también la inyecta por nombre/slug/code del catalogo, no por id numerico). GM sola cumple el minimo de una seccion. No hay input de nombre de seccion. Si el actor es `director-lf` / `assistant-lf` (territorio `local_field`) el campo local llega preseleccionado y bloqueado.
@@ -93,7 +95,7 @@ El listado de miembros no debe inferir "Sin clase" desde la ausencia de datos en
 6. Debe ser posible listar miembros de una seccion con sus roles activos
 7. Debe ser posible abrir el perfil basico, clases y honores de miembros activos o solicitantes pendientes de la seccion activa sin exponer subrecursos sensibles por defecto
 8. Las secciones deben registrar dias y horarios de reunion, cuota y meta de almas
-9. El director del club es el unico que puede eliminar secciones y desactivar el club
+9. El director del club es el unico que puede eliminar secciones. Desactivar y reactivar el club lo hacen solo `super-admin`, `director-lf` y `assistant-lf` (`clubs:delete`; el Campo local, en su territorio): la directiva del club edita la ficha pero no cambia `active`
 10. Las asignaciones de rol deben estar vinculadas a un ano eclesiastico para mantener historico
 11. Las unidades deben pertenecer a una seccion activa; sus miembros deben pertenecer a esa misma seccion
 12. Una seccion no puede tener mas cargos activos que los definidos para la directiva: `director` 1, `deputy-director` 2, `secretary` 1, `treasurer` 1 y `secretary-treasurer` 1
@@ -114,7 +116,8 @@ Flujo de la constancia de consejería (ver requisito 18). La persona la sube des
 
 | Revisor | Ve a las personas de |
 | --- | --- |
-| `super-admin`, `admin` | Todos, aunque no tengan club |
+| `super-admin` | Todos, aunque no tengan club |
+| `admin` | Personas de los clubes de su territorio ancla (Unión, si no Campo Local, si no División); sin ancla, nadie (2026-12-04) |
 | `director-lf`, `assistant-lf` | Clubes de su Campo Local |
 | `coordinator`, `zone-coordinator`, `general-coordinator` | Secciones de sus asignaciones de coordinador activas (el territorio que ya usa la coordinación) |
 | `pastor` | Clubes de los distritos que tiene asignados como pastor de distrito, mientras tenga cuenta activa y el rol `pastor` (misma regla que las autorizaciones de investidura) |

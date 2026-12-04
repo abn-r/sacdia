@@ -157,7 +157,7 @@ Inscribirse **no** da puntos al ranking anual del club.
 
 | Acción | Quién (backend) | Superficie |
 |---|---|---|
-| Crear/editar camporee | `camporees:create/update` | Admin |
+| Crear/editar camporee | `camporees:create/update` (Campo local y por encima; no roles de club) | Admin |
 | Inscribir sección activa | Director de esa sección | App |
 | Register miembro legado | Director; bloqueado si flag ON | App (solo flag OFF) |
 | Emitir / aprobar orden | `field-payment-orders:*` + bandeja LF | App emisión; admin pestaña órdenes |

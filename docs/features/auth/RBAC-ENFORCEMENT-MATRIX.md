@@ -80,7 +80,7 @@ El tenant que llega en body o query sin `bind` queda inventariado en `tenant-bod
 | `clubs:create` | Crear club | `global` | permiso global; sin bypass de rol. Seed: admin, super-admin, assistant-admin. No director-lf/assistant-lf | Admin: `/dashboard/clubs/new` e import (`canCreateClubs` / `clubs.create`) |
 | `clubs:update` | Editar club | `club` | permiso + ClubRoles director/deputy/secretary/secretary-treasurer o bypass territorial | Admin y App |
 | `club_sections:update` | Editar seccion | `club` | permiso + ClubRoles director/deputy/secretary/secretary-treasurer o bypass territorial | Admin y App |
-| `clubs:delete` | Desactivar club | `club` | permiso global territorial o active assignment compatible | Admin |
+| `clubs:delete` | Desactivar (`DELETE`) y reactivar (`POST /clubs/:clubId/reactivate`) club | `club` | permiso global territorial: solo `super-admin`, `director-lf` y `assistant-lf` (el Campo local en su territorio); ningún rol de club lo tiene (2026-12-04) | Admin |
 | `club_instances:read` | Ver instancias | `club` | permiso global territorial o contexto club | Admin y App |
 | `club_instances:create` | Crear instancia | `club` | permiso global territorial o active assignment compatible | Admin |
 | `club_instances:update` | Editar instancia | `club_instance` | permiso efectivo + asignacion activa exacta o bypass global | Admin y App |
@@ -138,7 +138,7 @@ Detectadas al cerrar la fase 6 (`@ExactGlobalRoles`) y decididas el 2026-11-05 (
 | Ruta | Lectura | Escritura |
 | --- | --- | --- |
 | `local-fields/:id/investiture-windows/:year` | `GET` exacto: super-admin, admin, assistant-admin, director-lf, assistant-lf, director-union, assistant-union, director-dia, assistant-dia | `PATCH` exacto: super-admin, admin, assistant-admin, director-lf, assistant-lf. Sin cambio de comportamiento: el servicio ya negaba a unión |
-| `district-investiture-pastors` | exacta: super-admin, director-lf, assistant-lf, director-union, assistant-union | `POST`, `DELETE` y `GET investiture-pastor-candidates` exactos: super-admin, director-lf, assistant-lf (el servicio solo asigna por rol de campo). `PATCH investiture-pastor-quota`: solo super-admin. Cambio: unión ya no asigna ni busca candidatos. Capability `investiture.assign_district_pastors` = roles de campo local |
+| `district-investiture-pastors` | exacta: super-admin, director-lf, assistant-lf, director-union, assistant-union | `POST`, `DELETE` y `GET investiture-pastor-candidates` exactos: super-admin, director-lf, assistant-lf (el servicio solo asigna por rol de campo). `PATCH investiture-pastor-quota`: solo super-admin. Cambio: unión ya no asigna ni busca candidatos. Capability `investiture.assign_district_pastors` = super-admin y roles de campo local, como la ruta (2026-12-04) |
 | `admin/coordination` | sin cambio (alias amplio de clase): `GET zones`, `GET assignments`, `me/scope`, `me/consent-pending` | las 7 escrituras exactas: admin, assistant-admin, super-admin, director-lf, assistant-lf; el servicio exige esos roles antes del chequeo de jerarquía. Cambio: unión y división ya no escriben. Capability `coordination.manage` = admin scope + campo local (por rol, no por nivel territorial; se publica también sin territorio configurado) |
 
 El punto 2 de la decisión de capabilities (`scoring_categories.manage` y consejeros de club de la unión) se decidió el mismo día: se mantiene el sobre-reporte; el servicio sigue siendo la autoridad.
