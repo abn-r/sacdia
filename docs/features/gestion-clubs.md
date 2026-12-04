@@ -55,6 +55,29 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
 - Import masivo (`.xlsx`/`.csv`): los CSV se leen como UTF-8 (con o sin BOM) y, si no lo son, como Windows-1252. Campo local, distrito e iglesia se buscan por nombre sin distinguir mayúsculas ni acentos; el distrito se busca dentro del campo local y la iglesia dentro del distrito. Tras importar, la vista previa se limpia para no reenviar las mismas filas.
 - Creacion de club con seleccion encadenada Campo Local > Distrito > Iglesia y checkboxes para habilitar tipos. Aventureros y Conquistadores son opcionales. Guías Mayores llega marcada, bloqueada y se envia siempre en `enabled_club_type_ids` (checkbox deshabilitado + hidden; el payload también la inyecta por nombre/slug/code del catalogo, no por id numerico). GM sola cumple el minimo de una seccion. No hay input de nombre de seccion. Si el actor es `director-lf` / `assistant-lf` (territorio `local_field`) el campo local llega preseleccionado y bloqueado.
 - Gestion de secciones desde el detalle del club: KPI y hero cuentan solo `club_sections.active=true`. La pestaña Secciones muestra los slots del catalogo (`GET /catalogs/club-types`, no `/admin/club-types`) con badge activo/inactivo. Aventureros y Conquistadores se pueden encender o apagar; Guías Mayores activa no se puede desactivar (switch bloqueado + la action admin rechaza `active=false`). Si el catalogo no llega, deriva los tipos de las filas existentes. No hay formulario de alta con nombre.
+- **Secciones y miembros (V2, 2026-12-04)**. Pendiente de merge (PRs sacdia-backend #710, sacdia-app #323 y sacdia-admin #330).
+  - Una pestaña reúne secciones y miembros y abre por defecto. Las pestañas quedan así: «Secciones y miembros», «Datos del club», «Informes» e «Historial». Los enlaces viejos `?tab=roles` y `?tab=members` llevan ahí.
+  - Arriba hay una tarjeta por sección y otra de «Todo el club». Cada tarjeta de sección muestra personas, director y cuántos con clase están listos para investir (`FIELD_APPROVED` o `INVESTIDO`). `?section=all|<id>` guarda la elección; con más de una sección se abre en «Todo el club».
+  - «Todo el club» muestra la tabla de miembros con columna Sección.
+  - La vista de una sección muestra cargos y Director del año siguiente en la columna izquierda y la tabla de miembros a la derecha. La cabecera lleva el botón «Inscripción anual {año} · n» y un menú con «Cambiar director ahora» y «Deshabilitar/Habilitar sección».
+  - La tabla filtra por nombre, vista (Todos / Directiva / Miembros) y clase. Columnas: Persona, Cargo, Clase del año e Investidura (solo el estado actual). Nunca muestra datos de contacto.
+  - Matriz de acceso aprobada:
+
+    | Rol | Qué hace en la pantalla |
+    |---|---|
+    | `super-admin` | Todo |
+    | `admin` | Todo en su territorio, salvo desactivar el club |
+    | `assistant-admin` | Edita el club, las secciones y la inscripción anual. No asigna ni quita cargos, ni designa o cambia director |
+    | `director-lf`, `assistant-lf` | Asigna y quita cargos, designa director, cambia director, inscribe, desactiva o reactiva el club, habilita o deshabilita secciones. No edita los datos del club |
+    | Unión y división | Solo lectura, más informes |
+    | Coordinadores | Solo las secciones que cubren. Sin Informes, sin Historial, sin acciones y sin perfil |
+    | Pastor | Clubes de sus distritos, solo lectura: secciones, miembros e historial. Sin perfil |
+
+  - Gates del panel:
+    - `clubs.sections.update` usa `club_sections.manage`.
+    - `clubs.manage_roles` y `clubs.revoke_roles` usan `club_roles.assign_section`.
+    - `clubs.annual_enroll` usa `club_members.annual_continuations`.
+    - «Ver perfil» requiere `users.view_detail`.
 - Gestion de unidades por club/seccion, enviando `club_section_id` al backend
 - Listado de miembros por seccion
 - Perfil de miembro desde el listado de seccion: actores con lectura de miembros en su seccion activa pueden abrir el perfil basico, clases y honores si el usuario tiene asignacion activa o pendiente en esa misma seccion
