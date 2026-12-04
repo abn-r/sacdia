@@ -128,7 +128,7 @@ El permiso anterior `units:read`/`units:update` ya no rige en los 4 handlers de 
 | `/clubs/:clubId/sections/:sectionId/member-of-month/evaluate` | POST | evaluación manual | `mom:evaluate` |
 | `/member-of-month/admin/list` | GET | supervisión multi-sección (admin/coordinator) | `mom:supervise` |
 
-Scope del endpoint admin: admin/super-admin ve todo; coordinator queda forzado a `club_section_ids` de `getEffectiveCoordinatorSectionIds` (el query `local_field_id` se ignora). Roles territoriales de campo siguen usando su `local_field_id`.
+Scope del endpoint admin: solo `super-admin` ve todo; coordinator queda forzado a `club_section_ids` de `getEffectiveCoordinatorSectionIds` (el query `local_field_id` se ignora). Desde 2026-12-04 todos los demás se recortan al territorio que resuelve `resolveActorTerritoryScope` (`admin` y `assistant-admin` a su ancla: Unión, si no Campo local, si no División; roles de Campo, Unión y División a su nivel); un actor sin territorio válido recibe 403 `ADMIN_USER_SCOPE_MISSING`. El query `local_field_id` ya no define el alcance de nadie: solo estrecha dentro de él.
 
 ---
 

@@ -22,10 +22,10 @@ La inscripcion de miembros en camporees tiene implicaciones directas con el modu
 - **Uploads**: `POST /camporees/:camporeeId/payments/:paymentId/voucher` exige JPG/PNG/WebP/PDF ≤10 MB y magic bytes alineados al MIME (`FileValidationPipe` + chequeo en servicio).
 - **Endpoints principales**:
   - `GET /api/v1/camporees` — Listar camporees
-  - `POST /api/v1/camporees` — Crear camporee local; body admite `local_camporee_place`, `lat?`, `long?`, `club_registration_deadline?`, `member_registration_deadline?`, `payment_deadline?`, `agenda_visible_from?`
+  - `POST /api/v1/camporees` — Crear camporee local (`camporees:create`: solo el Campo local y por encima; los roles de club ya no escriben camporees, migración `20261203120000_club_roles_drop_camporee_writes`); body admite `local_camporee_place`, `lat?`, `long?`, `club_registration_deadline?`, `member_registration_deadline?`, `payment_deadline?`, `agenda_visible_from?`
   - `GET /api/v1/camporees/:camporeeId` — Obtener camporee por ID
   - `PATCH /api/v1/camporees/:camporeeId` — Actualizar camporee local; body admite `lat?`, `long?`, fechas limite opcionales y `agenda_visible_from?`
-  - `DELETE /api/v1/camporees/:camporeeId` — Desactivar camporee (roles: director)
+  - `DELETE /api/v1/camporees/:camporeeId` — Desactivar camporee (`camporees:delete`: Campo local y niveles superiores según la política de territorio; el director de club ya no, desde 2026-12-03)
   - `GET|POST /api/v1/camporees/union` — Listar/crear camporees de union; body admite fechas limite opcionales y `agenda_visible_from?`
   - `GET|PATCH|DELETE /api/v1/camporees/union/:camporeeId` — Obtener, actualizar o desactivar camporee de union
   - `POST /api/v1/camporees/:camporeeId/register` — Registrar miembro en camporee; el backend infiere `camporee_type='local'` desde el endpoint

@@ -51,7 +51,7 @@ Verificadas en `club-enrollments.service.ts`:
 
 | Id | Decisión |
 |---|---|
-| D1 | Valida quien tiene alcance sobre la sección, cada uno solo dentro de su alcance: Campo Local (`director-lf`, `assistant-lf`) los clubes de su campo local; Unión (`director-union`, `assistant-union`) los de su unión; División (`director-dia`, `assistant-dia`) los de su división; coordinación (`coordinator`, `zone-coordinator`, `general-coordinator`) las secciones de sus asignaciones de coordinación activas; `pastor` los clubes de sus distritos mientras sea pastor elegible; `admin`, `assistant-admin` y `super-admin`, todo. |
+| D1 | Valida quien tiene alcance sobre la sección, cada uno solo dentro de su alcance: Campo Local (`director-lf`, `assistant-lf`) los clubes de su campo local; Unión (`director-union`, `assistant-union`) los de su unión; División (`director-dia`, `assistant-dia`) los de su división; coordinación (`coordinator`, `zone-coordinator`, `general-coordinator`) las secciones de sus asignaciones de coordinación activas; `pastor` los clubes de sus distritos mientras sea pastor elegible; `admin` y `assistant-admin` los clubes de su territorio ancla (Unión, si no Campo Local, si no División; sin ancla, ninguno); solo `super-admin`, todo. |
 | D2 | Rechazar exige un motivo (se recorta; 5 a 500 caracteres). Lo ven la dirección y quien envió la inscripción. |
 | D3 | El rechazo no es terminal: la sección corrige y reenvía; al reenviar se borran los cuatro campos de revisión. |
 | D4 | Editar una inscripción aprobada la deja `active` (sin revalidar). |
@@ -61,7 +61,7 @@ Verificadas en `club-enrollments.service.ts`:
 
 #### Alcance del revisor
 
-`ReviewerScopeService` (`src/common/authorization/reviewer-scope.service.ts`) resuelve los canales del revisor para un permiso dado, en este orden: administración (todo), Campo Local, Unión, División, coordinación, pastor. Un rol solo cuenta si lleva el permiso. La revisión de constancias de consejería (`ServiceCredentialReviewScopeService`) hereda de él con el mismo comportamiento de siempre y **sin** canales de unión ni de división; las inscripciones sí los abren (`includeUnionDivision`) y suman a `assistant-admin` entre los roles que ven todo.
+`ReviewerScopeService` (`src/common/authorization/reviewer-scope.service.ts`) resuelve los canales del revisor para un permiso dado, en este orden: `super-admin` (todo), `admin` / `assistant-admin` (los clubes de su ancla), Campo Local, Unión, División, coordinación, pastor. Un rol solo cuenta si lleva el permiso. La revisión de constancias de consejería (`ServiceCredentialReviewScopeService`) hereda de él con el mismo comportamiento de siempre y **sin** canales de unión ni de división; las inscripciones sí los abren (`includeUnionDivision`) y listan a `admin` y `assistant-admin` como roles de administración, que desde 2026-12-04 son territoriales y no ven todo (solo `super-admin`).
 
 - Un rol de Campo Local, Unión o División sin su id territorial no abre canal.
 - La coordinación usa `CoordinationService.getEffectiveCoordinatorSectionIds`; sin asignaciones vigentes no abre canal.

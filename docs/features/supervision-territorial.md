@@ -32,7 +32,7 @@ Las capabilities viven en `sacdia-backend/src/common/authorization/capabilities.
 Cambian dos capabilities existentes:
 
 - `app.clubless_surface` suma `supervision.app_view` a `admin_panel.pastor_only` y `coordination.hub_view`. Mueve a Unión y División de `panel_only` a `club_exempt` y nada más.
-- `reports.view_all` deja de incluir a los roles de División: queda solo en `super-admin` y `admin`. División lee sus informes con `reports.view_territory`.
+- `reports.view_all` deja de incluir a los roles de División: queda solo en `super-admin` y `admin`. División lee sus informes con `reports.view_territory`. Desde el 2026-12-04 `admin` también sale: queda solo en `super-admin`, y `admin` / `assistant-admin` leen los informes de su territorio ancla.
 
 Con el territorio `unconfigured` (rol de Unión sin `union_id` o de División sin `division_id`) la cuenta conserva `supervision.app_view` y `app.clubless_surface`, pero ninguna clave por función que exija territorio. Algunas claves dependen solo del rol (`folders.confirm_union`, `club_enrollments.validate`): la app corta esa brecha con la redirección descrita en «Territorio sin configurar».
 

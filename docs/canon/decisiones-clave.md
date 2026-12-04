@@ -384,6 +384,8 @@ Audit C2 clasificó `camporees` en media prioridad. Sprint D aborda la migració
 
 **Actualización 2026-10-30**: `admin` recibe cada `:delete` que tenga algún rol territorial, incluido `camporees:delete` (migración `20261030140000_admin_and_union_permission_grants`). `director-union` y `assistant-union` reciben `camporee_events:create|read|update|delete` y `camporee_event_types:read` para configurar eventos, sedes y jueces de sus camporees de unión. `admin` y `super-admin` configuran seguros (`insurance:configure`) indicando el campo local. La migración `20261030150000_platform_admin_seed_cleanups` retira de `admin`, `assistant-admin` y `super-admin` lo que el seed reserva a otros roles: `camporees:register`, `camporees:register_active_section`, `camporee-orders:create|upload-proof|distribute` y `camporee-supplies:plan`; también retira `insurance:configure` de `assistant-admin`.
 
+**Actualización 2026-12-03**: los roles de club (secretary, treasurer, secretary-treasurer, deputy-director, director) pierden `camporees:create`, `camporees:update` y `camporees:delete` (migración `20261203120000_club_roles_drop_camporee_writes` y semilla). Un camporee local lo escriben el Campo local y los niveles superiores según la política de territorio; los roles de club conservan `camporees:read` y el registro de su club y miembros. Ver [runtime-camporees.md](runtime-camporees.md).
+
 ### 21. Validation es dominio canónico propio con coexistencia (2026-04-22)
 
 **Estado**: Vigente <!-- VERIFICADO: validation.controller.ts con 5 handlers migrados a validation:submit/review/read, permisos originales classes:* y users:read_detail preservados intactos en seed, roles granted correctamente. Canonizado en docs/canon/runtime-validation.md. -->

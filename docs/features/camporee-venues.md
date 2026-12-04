@@ -16,8 +16,8 @@ Controller con `JwtAuthGuard` + `PermissionsGuard`.
 
 | Método | Ruta (`/api/v1`) | Permiso | Recurso |
 |---|---|---|---|
-| GET | `/camporee-venues` (filtros `scope`, `union_id`, `local_field_id`) | `camporee_events:read` | `active_assignment` |
-| GET | `/camporee-venues/:venueId` | `camporee_events:read` | `active_assignment` |
+| GET | `/camporee-venues` (filtros `scope`, `union_id`, `local_field_id`) | `camporee_events:read` | `active_assignment`; el listado se recorta a la visibilidad del actor (ver abajo) y los filtros solo estrechan |
+| GET | `/camporee-venues/:venueId` | `camporee_events:read` | `active_assignment`; una sede fuera de la visibilidad del actor responde 404 `CAMPOREE_VENUE_NOT_FOUND` |
 | POST | `/camporee-venues` | `camporee_events:create` | `camporee_venue` |
 | PATCH | `/camporee-venues/:venueId` | `camporee_events:update` | `camporee_venue` |
 | DELETE | `/camporee-venues/:venueId` | `camporee_events:delete` | `camporee_venue` |
@@ -26,6 +26,7 @@ Controller con `JwtAuthGuard` + `PermissionsGuard`.
 
 Reglas verificadas en `camporee-venues.service.ts`:
 
+- **Visibilidad por territorio (2026-12-04)**: `GET /camporee-venues` y `GET /camporee-venues/:venueId` filtran por el nivel del actor (`venueVisibilityWhere`): `super-admin`, todas; División, las sedes de uniones y campos de su división; Unión, las suyas y las de sus campos; Campo local, las propias y las de su unión; `admin` / `assistant-admin`, según su ancla (Unión, si no Campo local, si no División; sin ancla, ninguna). Un rol de club o cualquier otro actor ve las del Campo local de su club activo, o de su alcance de origen; sin Campo, ninguna. Los filtros `scope`, `union_id` y `local_field_id` del query solo estrechan lo visible y nunca lo amplían.
 - **Ámbito exclusivo**: `scope = 'union'` exige `union_id` y prohíbe `local_field_id`; `scope = 'local_field'` exige `local_field_id` y prohíbe `union_id`. Cualquier otro valor: `CAMPOREE_VENUE_SCOPE_INVALID`.
 - **Sedes visibles para un camporee local**: sedes activas de su campo local y de la unión de ese campo.
 - **Sedes visibles para un camporee de unión**: solo sedes activas de esa unión.

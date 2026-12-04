@@ -70,6 +70,19 @@ Reglas:
   club (en miembros, esa sección), y la respuesta se recorta a las secciones
   cubiertas (`sections_scope: "covered"`). `overview`, `history` y las
   escrituras siguen en 403: el coordinador revisa, no administra el club.
+- Detalle de club para el pastor: `GET /clubs/:clubId` y `/leadership` declaran
+  además `pastorDistrict` (opción por ruta de `ClubPolicy`, solo recursos
+  `club`). Cuando el resto de las vías refusa, un pastor pasa en solo lectura
+  si el club es de un distrito que atiende (`district_investiture_pastors`
+  activas y pastor elegible, `activePastorDistrictIds`); la petición lleva
+  `pastorDistrictGrant = true`. Sin distrito servido o con un club de otro
+  distrito sigue el 403 original. Nunca va en rutas que escriben ni en las que
+  devuelven miembros, salud o contacto.
+- Rol de club ligado a su sección: cuando la ruta trae un parámetro de sección
+  (`idParam`, por ejemplo `.../sections/:sectionId/members/:userId/assignable-roles`),
+  un rol de club entra solo con una asignación activa en ESA sección, no en
+  cualquier sección del mismo club (`assertClubAccess`). Los actores
+  territoriales conservan el club completo.
 
 ---
 
@@ -175,6 +188,88 @@ Ningún nivel gestiona su propio rol: un admin no toma la cuenta de otro admin n
 de un super-admin, y nadie restablece la suya por esta vía (para eso está
 `POST /auth/update-password`). `GET /admin/users/:userId/mfa/status` aplica
 solo el recorte territorial.
+
+### Territorio ancla de `admin` y `assistant-admin` (2026-12-04)
+
+Solo `super-admin` es nacional. `admin` y `assistant-admin` quedan limitados al
+territorio que tienen configurado, su **ancla**: la Unión si la tienen, si no
+el Campo local, si no la División (`ActorScope.territorialTier()`, que se
+traduce en `resolveActorTerritoryScope`). Sin ninguno de los tres el ancla es
+`unconfigured` y el acceso falla cerrado: sin alcance, sin atajo «admin ve todo».
+Antes, varios módulos trataban a `admin` como nacional, o como nacional cuando
+no tenía Campo local. El país ya no cuenta como autoridad: se quitó el atajo
+`canUseLegacyCountryFallback` de las validaciones de camporee.
+
+Qué cambió por módulo (backend), Pendiente de merge (PRs sacdia-backend #708, sacdia-admin #328 y sacdia-app #322):
+
+| Módulo | Regla actual |
+| --- | --- |
+| Revisión territorial (`ReviewerScopeService`: credenciales de servicio y los demás revisores que lo usan) y `resolveReviewerAccess` (cargas por certificado, propuestas de instructor) | `super-admin` revisa en todas partes; `admin` / `assistant-admin` revisan los clubes de su ancla y nada sin ancla. En `resolveReviewerAccess`, `admin` / `assistant-admin` sin Campo local ya no ven todo: no alcanzan nada. |
+| Cargas masivas por certificado y archivos de importación | Se quitó el atajo de `admin` / `assistant-admin` sin Campo local: solo `super-admin` es global; el resto, su Campo. |
+| Certificaciones (cierre y revisión), pedidos de seguro (`insurance-purchases`) y órdenes de pago | `globalAccess` solo para `super-admin` sin Campo local; `admin` actúa en su Campo anclado. |
+| Configuración del seguro (`InsuranceConfigScopeResolver`) | `admin` configura el Campo local de su alcance global y nada sin él; solo `super-admin` indica `?local_field_id=`. |
+| Seguro (alcance de miembros en `InsuranceService`) | `super-admin` sin filtro; `admin` / `assistant-admin`, usuarios de su ancla (`ADMIN_USER_SCOPE_MISSING` sin ancla; un `local_field_id` fuera del ancla, 403 `GUARD_PERMISSION_DENIED`). |
+| Órdenes de pago de Campo (`field_payment_orders.review`) | Revisan `super-admin` (nacional) y, con un Campo local en su alcance global o en su asignación de club activa, los roles de Campo local y `admin`. |
+| Coordinación (secciones a supervisar) | `super-admin` sin filtro; `admin` / `assistant-admin`, las secciones de los clubes activos de su ancla (403 `ADMIN_USER_SCOPE_MISSING` sin ancla). |
+| Progreso de clases (`ClassProgressScopeService`) | `super-admin` alcanza cualquier club; `admin` / `assistant-admin`, los clubes que `canManageClub` les reconoce. |
+| QR de actividades | `super-admin` gestiona toda actividad; `admin` / `assistant-admin` la gestionan si alguno de sus clubes cae en su ancla; si no, cae a las comprobaciones de coordinador y club. |
+| Mutación de roles de sección (`SectionRoleMutationPolicy`) | `admin` / `assistant-admin` como el director de su nivel ancla; sin ancla, sin alcance. |
+| Plantillas de eventos de camporee | `admin` / `assistant-admin` listan y mutan las plantillas de su ancla (Unión, Campo local o División), no todas. |
+| Informes periódicos (`reports.view_periodic`, listados de informes) | `PLATFORM_REPORTS_ROLES` queda en `super-admin`; `admin` / `assistant-admin` pasan a `ADMIN_REPORTS_ROLES` y ven el territorio de su ancla (`ADMIN_USER_SCOPE_MISSING` sin ancla). `assistant-admin` deja de contarse como rol de Campo local en informes. |
+| Soporte (alcance de reportes por reportero) | `super-admin` sin filtro; `admin` / `assistant-admin`, los reporteros de su ancla (`ADMIN_USER_SCOPE_MISSING` sin ancla). |
+| `GET /notifications/user/:userId` (`OwnerOrAdminGuard`) | El dueño pasa; un rol administrativo pasa solo si el usuario consultado está en su alcance (`isTargetUserInActorScope`): `super-admin` a cualquiera, `admin` / `assistant-admin` a miembros de su ancla. |
+| Progreso anual por sección, ranking anual por Campo, rankings de miembros y de secciones | `read_global` solo vale para `super-admin`. `admin` / `assistant-admin` leen al nivel de su ancla (Unión, Campo local o División) y reciben 403 `ADMIN_USER_SCOPE_MISSING` (sin ancla) o `GUARD_PERMISSION_DENIED` (fuera de él). |
+| Listado de miembro del mes | Todos filtran por territorio salvo `super-admin` y coordinadores; ver [member-of-month.md](../features/member-of-month.md). |
+| Sedes de camporee | Listado y detalle filtrados por la visibilidad del actor; una sede fuera de alcance responde 404. Ver [camporee-venues.md](../features/camporee-venues.md). |
+
+Capabilities alineadas: `reports.view_all` es solo `super-admin` (antes también
+`admin`); `field_payment_orders.review` deja de ser nacional para `admin` (exige Campo local); `investiture.assign_district_pastors` suma
+`super-admin`, como ya permitía la ruta; `annual_progress.configure_national`
+(`super-admin`, `admin`, `assistant-admin`) gobierna tiers y pesos de ranking.
+
+### Configuración del progreso anual: territorio y nivel nacional
+
+- `POST /annual-ranking-configs`, `PATCH /annual-ranking-configs/:id` y
+  `DELETE /annual-ranking-configs/:id` (desactivar) siguen pidiendo
+  `ranking_weights:write` y además comprueban que la Unión o el Campo local de
+  la configuración esté dentro del territorio del actor (`current-write`, la
+  misma escalera que acota las listas): una config de Unión la escriben los roles
+  de esa Unión o la División por encima; una de Campo local, también los roles
+  de ese Campo. Fuera de alcance: 403 `ANNUAL_RANKING_CONFIG_TERRITORY_DENIED`.
+- `PATCH /ranking-tiers/:id` y `POST` / `PATCH` / `DELETE /ranking-weights`
+  son **nacionales**: un solo juego para todas las Uniones. Llevan
+  `@ExactGlobalRoles(admin, assistant-admin)` (`super-admin` siempre pasa el
+  guard), además de `ranking_weights:write`. Los roles de Unión y Campo local
+  ya no los editan; configuran sus presupuestos con `annual-ranking-configs`.
+
+### Plantillas de carpeta anual: dueño dentro del territorio
+
+Crear, copiar, actualizar y borrar una plantilla, y escribir sus secciones
+(`POST` / `PATCH` / `DELETE`), comprueban al dueño de la plantilla (Unión o
+Campo local, `owner_union_id` / `owner_local_field_id`) contra el territorio del
+actor con `current-write`. Una plantilla de Unión la escriben los roles de esa
+Unión (o la División por encima); una de Campo, también los de ese Campo. Al
+actualizar se comprueban el dueño actual y el nuevo si cambia; al copiar, el
+dueño del borrador nuevo (cualquiera puede ser copiado). Fuera de alcance: 403
+`ANNUAL_FOLDER_TEMPLATE_TERRITORY_DENIED`. Un dueño que no existe se rechaza.
+
+### Alcance del pastor sobre usuarios
+
+El alcance del pastor sobre un usuario destino (`isTargetUserInActorScope`) y
+el listado `GET /admin/users` son los **clubes de los distritos que atiende**
+(`district_investiture_pastors` activas mientras puede autorizar), no su Campo
+local de origen: el destino debe tener una asignación activa en un club de esos
+distritos. Si no atiende ninguno, el listado responde 403
+`ADMIN_USER_SCOPE_MISSING`. Es la misma regla del detalle de club en solo lectura y de las
+solicitudes de investidura.
+
+### IDs de tenant que ya no se aceptan del cliente
+
+El listado de miembro del mes, las sedes de camporee y los rankings de
+miembros y de secciones dejaron de confiar en `local_field_id` / `club_id` del
+query para ampliar alcance: esos filtros solo estrechan lo que el actor ya ve.
+
+---
 
 ---
 
@@ -322,7 +417,7 @@ El dominio separa **emisión** (directiva de club), **revisión** (liderazgo del
 | `field-payment-orders:create` | sección activa | Emitir órdenes de seguro/camporee, solicitar reasignaciones | secretary, treasurer, secretary-treasurer, director (CLUB) |
 | `field-payment-orders:upload-proof` | sección activa | Subir comprobante de pago | Directiva de club |
 | `field-payment-orders:cancel` | sección activa | Cancelar orden ISSUED/PROOF_REJECTED | Directiva de club |
-| `field-payment-orders:review` | `local_field_id` del actor (global para admin) | Bandeja, aprobar/rechazar comprobantes y reasignaciones | `director-lf`, `assistant-lf`, `admin`, `super-admin` |
+| `field-payment-orders:review` | `local_field_id` del actor (global solo para `super-admin`; `admin` actúa en su Campo local, 2026-12-04) | Bandeja, aprobar/rechazar comprobantes y reasignaciones | `director-lf`, `assistant-lf`, `admin`, `super-admin` |
 | `field-payment-orders:configure` | LF propio; admin global puede indicar `local_field_id` | Instrucciones de pago (banco/caja) | `director-lf`, `assistant-lf`, `admin`, `super-admin` |
 
 ### Controles clave
