@@ -200,7 +200,7 @@ Antes, varios módulos trataban a `admin` como nacional, o como nacional cuando
 no tenía Campo local. El país ya no cuenta como autoridad: se quitó el atajo
 `canUseLegacyCountryFallback` de las validaciones de camporee.
 
-Qué cambió por módulo (backend), Pendiente de merge (PRs sacdia-backend #708, sacdia-admin #328 y sacdia-app #322):
+Qué cambió por módulo (backend), en `development` (PRs sacdia-backend #708, sacdia-admin #328 y sacdia-app #322, mergeados):
 
 | Módulo | Regla actual |
 | --- | --- |
