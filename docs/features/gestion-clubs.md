@@ -62,7 +62,7 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
   - «Todo el club» lleva título y, a la izquierda, «Directiva por sección»: una fila por sección con su director y cuántos quedan por inscribir el año siguiente (solo para quien puede inscribir); la fila abre la sección. A la derecha, la tabla de miembros con columna Sección.
   - La vista de una sección muestra el logo, «Cuota · Blanco de almas», «Directiva {año}» y Director del año siguiente en la columna izquierda y la tabla de miembros a la derecha. La cabecera lleva el botón «Inscripción anual {año} · n» (solo con la sección activa) y un menú con «Cambiar director ahora» y «Deshabilitar/Habilitar sección». Una sección deshabilitada muestra un aviso con «Habilitar sección».
   - La tabla busca por nombre y filtra por vista (Todos / Directiva / Miembros); los chips filtran por sección en «Todo el club» y por clase en una sección, con logo o insignia y conteo. Columnas: Persona (con la edad), Sección, Clase del año (con insignia), Investidura (solo el estado actual) y Cargo; la fila abre el perfil a quien puede verlo. Nunca muestra datos de contacto ni la fecha de nacimiento: el API manda `age`.
-  - Realineo al mockup V2 aprobado (`mockups/panel-redesign/miembros/v2-por-seccion.html`): Pendiente de merge (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331).
+  - Realineo al mockup V2 aprobado (`mockups/panel-redesign/miembros/v2-por-seccion.html`): en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados).
   - Matriz de acceso aprobada:
 
     | Rol | Qué hace en la pantalla |
@@ -81,7 +81,7 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
     - `clubs.annual_enroll` usa `club_members.annual_continuations`.
     - «Ver perfil» requiere `users.view_detail`.
     - El tab Informes usa `reports.view_club_periodic` (`clubs.reports`). Quien no abre las pantallas de informes (el pastor) descarga el PDF por la ruta del club (`clubs.reports_download`).
-  - Acceso del pastor (2026-12-04, Pendiente de merge (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331)):
+  - Acceso del pastor (2026-12-04, en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados)):
     - Panel: un pastor sin otro rol abre `/dashboard/clubs` y `/dashboard/clubs/<id>` (`isPastorClubPath`), y ve «Clubes» en el menú. El listado usa `scope=managed`, que ya lo limita a sus distritos. El resto de `/dashboard/clubs/*` (actividades, carpetas, alta, edición) sigue cerrado.
     - App: el pastor sin club tiene la pestaña «Clubes» (`/pastor/clubs` y `/pastor/clubs/:clubId`), con la lista y el detalle de supervisión (cifras, secciones y directiva). Miembros, historial e informes quedan en el panel.
 - Gestion de unidades por club/seccion, enviando `club_section_id` al backend

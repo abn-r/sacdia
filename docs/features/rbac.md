@@ -298,7 +298,7 @@ Backend #617 y #618, admin #290, app #234, #236 y #238, mergeados en `developmen
   - **Panel**:
     - Asignar y quitar cargos usan `club_roles.assign_section`, así que unión, división, coordinadores y `assistant-admin` ya no ven esos botones.
     - «Ver perfil» exige `users.view_detail`.
-- **Clubes del distrito para el pastor (2026-12-04)**. Pendiente de merge (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331). Matriz en [gestion-clubs.md](gestion-clubs.md).
+- **Clubes del distrito para el pastor (2026-12-04)**. En `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados). Matriz en [gestion-clubs.md](gestion-clubs.md).
   - **Clave nueva** `reports.view_club_periodic` (64 en total): `reports.view_periodic` más el pastor. Muestra el tab Informes del detalle de club. `reports.view_periodic` no cambia: el pastor no abre las pantallas globales de informes (`admin/*-reports` no tiene `pastorDistrict`).
   - **Rutas con `pastorDistrict`**: `GET /clubs/:clubId/overview` y las seis de `clubs/:clubId/{quarterly,annual}-reports` (lista, detalle y PDF).
   - **Panel**: `isPastorClubPath` suma `/dashboard/clubs` y `/dashboard/clubs/<id>` a las rutas del pastor sin otro rol, y «Clubes» entra en `PASTOR_SIDEBAR_ITEM_IDS`.
