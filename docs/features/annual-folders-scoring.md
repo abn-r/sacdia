@@ -191,14 +191,14 @@ Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED
 | Componente | Formula |
 |---|---|
 | `annual_evidence_folder` | puntos reales de Carpeta Anual (`total_earned_points / total_max_points`); el máximo debe coincidir con `annual_evidence_folder.max_points` del ranking efectivo |
-| `monthly_reports_timeliness` | informes mensuales `submitted` a tiempo / meses del año eclesiástico; deadline configurable en `ranking.monthly_report_deadline_day` (default 5) |
+| `monthly_reports_timeliness` | meses cuya captura del club (`monthly_report_manual_data.created_at`) empezó dentro del mes o antes del día límite del mes siguiente / meses del año eclesiástico ya vencidos; día límite configurable en `ranking.monthly_report_deadline_day` (default 5). No depende del envío: el sistema entrega todos los informes al cerrar el mes |
 | `finance_compliance` | meses con cierre y al menos un movimiento activo del club registrado antes del cierre automático / 12; los movimientos creados después del cierre no cuentan; ya no usa `ranking.finance_closing_deadline_day`. |
 | `institutional_data_completeness` | 10 campos institucionales completos: dirección, horario, director, secretaría, tesorería, nombre, teléfono, email, coordenadas y meta de almas |
 | `activities_registered` | actividades activas de la sección durante el año / `ranking.activities_registered_target` (default 12) |
 | `attendance_participation` | promedio de `weekly_records.attendance` para miembros activos de la sección |
 | `camporee_events` | resultados oficiales activos de eventos puntuables: `sum(camporee_event_section_results.total_awarded_points) / sum(camporee_events.max_points)` por sección; inscripciones/asistencia no otorgan puntos |
 | `class_investiture_progress` | clases activas investidas/aprobadas / clases activas de miembros de la sección |
-| `sacdia_operational_usage` | usuarios activos de la sección con acciones operativas útiles / usuarios activos de la sección |
+| `sacdia_operational_usage` | usuarios activos de la sección con acciones operativas útiles / usuarios activos de la sección. Acciones: asistencia semanal, inscripción del año, progreso de clase, actividades creadas y, en informes mensuales, haber capturado datos: eventos `monthly_report` / `MANUAL_DATA_CAPTURED` de `audit_logs` más las filas HTTP antiguas de `PATCH .../manual-data`, en informes de la matrícula y dentro del año (Pendiente de merge (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331)). Los envíos manuales antiguos (`submitted_by`) siguen contando; con la entrega automática `submitted_by` queda vacío |
 
 ## Gaps y pendientes
 

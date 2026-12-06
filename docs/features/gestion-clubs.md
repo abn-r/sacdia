@@ -50,17 +50,19 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
 ### Admin
 - **3 paginas funcionales**: clubs list, clubs/new, clubs/[id]
 - CRUD completo de clubs
-- Activar y desactivar (2026-12-04): el formulario de edición ya no tiene el interruptor «Activo» (el API rechaza `active` en `PATCH /clubs/:clubId`). El detalle del club muestra un botón **Desactivar** (o **Reactivar** si el club está inactivo) con diálogo de confirmación, solo con la capability `clubs.deactivate` (pantalla `clubs`, verbo `delete`: `super-admin`, `director-lf`, `assistant-lf`). Llama a `DELETE /clubs/:clubId` y `POST /clubs/:clubId/reactivate`; no borra nada y cada dirección se deshace con la otra.
+- Activar y desactivar (2026-12-04): el formulario de edición ya no tiene el interruptor «Activo» (el API rechaza `active` en `PATCH /clubs/:clubId`). El detalle del club ofrece **Desactivar club…** (o **Reactivar club…** si el club está inactivo) en el menú «…» de la cabecera, junto a «Editar datos del club», con diálogo de confirmación, solo con la capability `clubs.deactivate` (pantalla `clubs`, verbo `delete`: `super-admin`, `director-lf`, `assistant-lf`). Llama a `DELETE /clubs/:clubId` y `POST /clubs/:clubId/reactivate`; no borra nada y cada dirección se deshace con la otra.
 - Alta manual (`/dashboard/clubs/new`) e import masivo (`/dashboard/clubs/import`): el panel exige `clubs:create` (`canCreateClubs` + capabilities `clubs.create` / `clubs.bulk_create`). Seed: `admin`, `super-admin` y `assistant-admin` (wildcard de no-delete). `director-lf` / `assistant-lf` listan y gestionan clubs de su territorio; no crean. El API `POST /clubs` no tiene bypass de rol.
 - Import masivo (`.xlsx`/`.csv`): los CSV se leen como UTF-8 (con o sin BOM) y, si no lo son, como Windows-1252. Campo local, distrito e iglesia se buscan por nombre sin distinguir mayúsculas ni acentos; el distrito se busca dentro del campo local y la iglesia dentro del distrito. Tras importar, la vista previa se limpia para no reenviar las mismas filas.
 - Creacion de club con seleccion encadenada Campo Local > Distrito > Iglesia y checkboxes para habilitar tipos. Aventureros y Conquistadores son opcionales. Guías Mayores llega marcada, bloqueada y se envia siempre en `enabled_club_type_ids` (checkbox deshabilitado + hidden; el payload también la inyecta por nombre/slug/code del catalogo, no por id numerico). GM sola cumple el minimo de una seccion. No hay input de nombre de seccion. Si el actor es `director-lf` / `assistant-lf` (territorio `local_field`) el campo local llega preseleccionado y bloqueado.
 - Gestion de secciones desde el detalle del club: KPI y hero cuentan solo `club_sections.active=true`. La pestaña Secciones muestra los slots del catalogo (`GET /catalogs/club-types`, no `/admin/club-types`) con badge activo/inactivo. Aventureros y Conquistadores se pueden encender o apagar; Guías Mayores activa no se puede desactivar (switch bloqueado + la action admin rechaza `active=false`). Si el catalogo no llega, deriva los tipos de las filas existentes. No hay formulario de alta con nombre.
 - **Secciones y miembros (V2, 2026-12-04)**. En `development` (PRs sacdia-backend #710, sacdia-app #323 y sacdia-admin #330, mergeados).
   - Una pestaña reúne secciones y miembros y abre por defecto. Las pestañas quedan así: «Secciones y miembros», «Datos del club», «Informes» e «Historial». Los enlaces viejos `?tab=roles` y `?tab=members` llevan ahí.
-  - Arriba hay una tarjeta por sección y otra de «Todo el club». Cada tarjeta de sección muestra personas, director y cuántos con clase están listos para investir (`FIELD_APPROVED` o `INVESTIDO`). `?section=all|<id>` guarda la elección; con más de una sección se abre en «Todo el club».
-  - «Todo el club» muestra la tabla de miembros con columna Sección.
-  - La vista de una sección muestra cargos y Director del año siguiente en la columna izquierda y la tabla de miembros a la derecha. La cabecera lleva el botón «Inscripción anual {año} · n» y un menú con «Cambiar director ahora» y «Deshabilitar/Habilitar sección».
-  - La tabla filtra por nombre, vista (Todos / Directiva / Miembros) y clase. Columnas: Persona, Cargo, Clase del año e Investidura (solo el estado actual). Nunca muestra datos de contacto.
+  - Cabecera: nombre, ubicación (campo local · distrito · iglesia) y un menú «…» con «Editar datos del club» y «Desactivar/Reactivar club…». Sin línea de cifras: viven en las tarjetas.
+  - Arriba hay una tarjeta por sección y otra de «Todo el club». Cada tarjeta lleva el logo de la sección, el número de miembros (o de personas en «Todo el club»), el director (o las secciones activas) y cuántos con clase están listos para investidura (`FIELD_APPROVED` o `INVESTIDO`), también en «Todo el club». `?section=all|<id>` guarda la elección; con más de una sección se abre en «Todo el club».
+  - «Todo el club» lleva título y, a la izquierda, «Directiva por sección»: una fila por sección con su director y cuántos quedan por inscribir el año siguiente (solo para quien puede inscribir); la fila abre la sección. A la derecha, la tabla de miembros con columna Sección.
+  - La vista de una sección muestra el logo, «Cuota · Blanco de almas», «Directiva {año}» y Director del año siguiente en la columna izquierda y la tabla de miembros a la derecha. La cabecera lleva el botón «Inscripción anual {año} · n» (solo con la sección activa) y un menú con «Cambiar director ahora» y «Deshabilitar/Habilitar sección». Una sección deshabilitada muestra un aviso con «Habilitar sección».
+  - La tabla busca por nombre y filtra por vista (Todos / Directiva / Miembros); los chips filtran por sección en «Todo el club» y por clase en una sección, con logo o insignia y conteo. Columnas: Persona (con la edad), Sección, Clase del año (con insignia), Investidura (solo el estado actual) y Cargo; la fila abre el perfil a quien puede verlo. Nunca muestra datos de contacto ni la fecha de nacimiento: el API manda `age`.
+  - Realineo al mockup V2 aprobado (`mockups/panel-redesign/miembros/v2-por-seccion.html`): Pendiente de merge (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331).
   - Matriz de acceso aprobada:
 
     | Rol | Qué hace en la pantalla |
@@ -71,13 +73,17 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
     | `director-lf`, `assistant-lf` | Asigna y quita cargos, designa director, cambia director, inscribe, desactiva o reactiva el club, habilita o deshabilita secciones. No edita los datos del club |
     | Unión y división | Solo lectura, más informes |
     | Coordinadores | Solo las secciones que cubren. Sin Informes, sin Historial, sin acciones y sin perfil |
-    | Pastor | Clubes de sus distritos, solo lectura: secciones, miembros e historial. Sin perfil |
+    | Pastor | Clubes de sus distritos, solo lectura: secciones, miembros, historial e informes trimestrales y anuales (cada fila descarga el PDF; no abre la pantalla del informe). Sin perfil |
 
   - Gates del panel:
     - `clubs.sections.update` usa `club_sections.manage`.
     - `clubs.manage_roles` y `clubs.revoke_roles` usan `club_roles.assign_section`.
     - `clubs.annual_enroll` usa `club_members.annual_continuations`.
     - «Ver perfil» requiere `users.view_detail`.
+    - El tab Informes usa `reports.view_club_periodic` (`clubs.reports`). Quien no abre las pantallas de informes (el pastor) descarga el PDF por la ruta del club (`clubs.reports_download`).
+  - Acceso del pastor (2026-12-04, Pendiente de merge (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331)):
+    - Panel: un pastor sin otro rol abre `/dashboard/clubs` y `/dashboard/clubs/<id>` (`isPastorClubPath`), y ve «Clubes» en el menú. El listado usa `scope=managed`, que ya lo limita a sus distritos. El resto de `/dashboard/clubs/*` (actividades, carpetas, alta, edición) sigue cerrado.
+    - App: el pastor sin club tiene la pestaña «Clubes» (`/pastor/clubs` y `/pastor/clubs/:clubId`), con la lista y el detalle de supervisión (cifras, secciones y directiva). Miembros, historial e informes quedan en el panel.
 - Gestion de unidades por club/seccion, enviando `club_section_id` al backend
 - Listado de miembros por seccion
 - Perfil de miembro desde el listado de seccion: actores con lectura de miembros en su seccion activa pueden abrir el perfil basico, clases y honores si el usuario tiene asignacion activa o pendiente en esa misma seccion
