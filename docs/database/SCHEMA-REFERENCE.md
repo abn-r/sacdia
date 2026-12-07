@@ -618,7 +618,7 @@ Modelos Prisma en PascalCase mapeados a tablas snake_case: `MaterialCategory` (`
 
 ### Reportes, operación y cuentas
 
-- `quarterly_reports` y `annual_reports` — reportes trimestral y anual.
+- `quarterly_reports` y `annual_reports` — reportes trimestral y anual, uno por sección de club desde 2026-12-07 (backend #716): `club_section_id INTEGER NOT NULL` con FK `fk_quarterly_reports_club_section` / `fk_annual_reports_club_section` a `club_sections`; llaves únicas `(club_section_id, year, quarter)` y `(club_section_id, ecclesiastical_year_id)`; `club_id` queda como columna derivada (`club_sections.main_club_id`) con los índices `idx_quarterly_reports_club_period (club_id, year, quarter)` e `idx_annual_reports_club_year (club_id, ecclesiastical_year_id)`. Migración `20261207120000_periodic_reports_per_section` (borra las filas anteriores en su primera corrida; se aplica a mano con `psql`; aún sin aplicar en ninguna rama de Neon). Ver [informes-trimestrales-anuales.md](../features/informes-trimestrales-anuales.md).
 - `cron_run_log` y `cron_alerts_log` — ejecuciones y alertas de cron jobs (`/admin/analytics/cron-runs`).
 - `data_export_requests` — solicitudes de exportación de datos (R2 `data-exports`).
 - `account_deletion_log` — bitácora de eliminación de cuentas.
