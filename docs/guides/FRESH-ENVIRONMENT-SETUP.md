@@ -105,7 +105,7 @@ Qué hace y qué no:
 - Solo inserta una fila en `users_roles` ligando un usuario **ya existente** al rol `super-admin` **ya existente**.
 - No crea roles, permisos ni usuarios. Los seeds del paso 2 siguen siendo obligatorios.
 - Falla con 409 si ya hay un super-admin activo, 404 si el usuario o el rol no existen, 403 si falta el secret.
-- Flujo real: registrar el usuario por `/api/v1/auth/register` (requiere rol `user` sembrado), poner `users.access_panel = true` por SQL (el default es `false`), llamar al bootstrap, invalidar cache de autorización o esperar 5 minutos.
+- Flujo real: registrar el usuario por `/api/v1/auth/register` (requiere rol `user` sembrado), llamar al bootstrap (el panel admite cualquier rol global distinto de `user`; `access_panel` no interviene), invalidar cache de autorización o esperar 5 minutos.
 
 ### 1.6 Trampas de arranque conocidas
 
@@ -160,7 +160,7 @@ Sin esto no hay login útil, ni registro, ni autorización.
 | 1.1 | `roles` | 14 GLOBAL (`super-admin`, `admin`, `assistant-admin`, `coordinator`, `zone-coordinator`, `general-coordinator`, `director-lf`, `assistant-lf`, `director-union`, `assistant-union`, `director-dia`, `assistant-dia`, `pastor`, `user`) + 8 CLUB (`director`, `deputy-director`, `secretary`, `treasurer`, `secretary-treasurer`, `counselor`, `instructor`, `member`) | `prisma/seed.ts` | Registro lanza `AUTH_USER_ROLE_NOT_FOUND` sin `user`. Post-registro lanza `POST_REG_MEMBER_ROLE_NOT_FOUND` sin `member`. Designar director falla sin `director`. Bootstrap falla sin `super-admin` |
 | 1.2 | `permissions` | ~124 nombres `recurso:accion` usados por `@RequirePermissions` | `permissions.seed.sql` | 403 global, incluso super-admin |
 | 1.3 | `role_permissions` | Matriz rol → permiso | `role-permissions.seed.sql` (INSERT…SELECT, depende de 1.1) | 403 global |
-| 1.4 | `users` + `account` + `users_roles` | Primer super-admin con `access_panel = true` | `seed.ts` o bootstrap (1.5) | Nadie entra al admin |
+| 1.4 | `users` + `account` + `users_roles` | Primer super-admin (rol global `super-admin`) | `seed.ts` o bootstrap (1.5) | Nadie entra al admin |
 | 1.5 | `club_types` | `Aventureros`, `Conquistadores`, `Guías Mayores` (nombres exactos, con acento) | `seed.ts` | Crear club falla si el catálogo está vacío. Progresión de clases, elegibilidad de roles de club e investidura GM comparan por nombre literal |
 | 1.6 | `ecclesiastical_years` | Un año que cubra la fecha de hoy, sin solapes, con `active = true` | **Nadie lo siembra bien.** `seed.ts` crea uno 2026 solo si no hay `year_id = 1`. UI: `/dashboard/catalogs/ecclesiastical-years` (solo super-admin crea) | Post-registro paso 3 (`POST_REG_NO_ACTIVE_YEAR`), creación de club (`CLUB_NO_ACTIVE_YEAR`), inscripciones anuales (`CE_NO_ACTIVE_YEAR`), clases, investidura, perfil de auth. Solapes dan 409 `ECCLESIASTICAL_YEAR_AMBIGUOUS` |
 | 1.7 | `countries` | Al menos el país del territorio | `seed.ts` (8 países, `active = true`) | Post-registro escribe `users.country_id`; crear unión exige país |
@@ -277,7 +277,7 @@ Hallazgos verificados en código. Ordenados por impacto en el onboarding de un a
 4. **`local_fields.timezone` no se captura en el formulario de campo local.** Es obligatorio para investidura. Solo existe un script de backfill.
 5. **Configuración de seguros inaccesible para super-admin y admin.** `insurance-config-scope.ts` solo acepta `director-lf` / `assistant-lf`; la pantalla ofrece un selector de campo que el backend rechaza con 403. Para pre-configurar un campo hay que impersonar a su director.
 6. **`club_enrollments` sin pantalla admin.** La inscripción anual del club solo se hace desde la app. El admin no puede abrir el año de un club.
-7. **Primer super-admin solo por seed o API.** Sin UI de bootstrap; el flujo requiere `BOOTSTRAP_SECRET` + SQL para `access_panel`.
+7. **Primer super-admin solo por seed o API.** Sin UI de bootstrap; el flujo requiere `BOOTSTRAP_SECRET`.
 
 ### 3.2 Configuración regada / poco intuitiva
 

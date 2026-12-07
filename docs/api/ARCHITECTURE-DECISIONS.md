@@ -335,6 +335,8 @@ Nuevo módulo NestJS en `src/rbac/` registrado en `app.module.ts`:
 
 ### ✅ DECISIÓN APROBADA — AÚN NO EXPUESTA EN RUNTIME (2026-07-10)
 
+> **Actualización 2026-12-07:** la compuerta de superficie es una sola para el panel web y el admin iOS: `active === true` y la capacidad `admin_panel.access` (rol global distinto de `user`). `users.access_panel` deja de ser compuerta y el panel retira su interruptor (Pendiente de merge (PR sacdia-admin#333)). La rama `codex/sacdia-admin-ios-auth` ya no existe en el remoto; al retomarla, `AdminEligibilityService` usa esta regla. Las filas «Gate de superficie» y «Roles y scope» ya la reflejan; el resto de menciones a `access_panel` en esta sección describen la rama anterior.
+
 #### Contexto
 
 La app iOS nativa necesita una fachada de autenticación administrativa específica sin cambiar el login vigente del panel web y la app móvil. La entrada a la superficie administrativa debe separarse de la autorización fina de cada operación.
@@ -345,10 +347,10 @@ La app iOS nativa necesita una fachada de autenticación administrativa específ
 |------|----------|
 | Compatibilidad | La futura fachada `/api/v1/auth/admin/*` será aditiva. `/auth/*` legacy conservará sus contratos y comportamiento. |
 | Orden seguro | Primero `validateCredentials` valida credenciales sin crear sesión, firmar JWT ni consultar TOTP; después `AdminEligibilityService` evalúa eligibility. |
-| Gate de superficie | Una consulta fresca a `users` permitirá continuar solo con `active === true && access_panel === true`. Usuario ausente, `active=false`, `access_panel=false` o `access_panel=null` niegan. |
+| Gate de superficie | Una consulta fresca permitirá continuar solo con `active === true` y la capacidad `admin_panel.access` (rol global distinto de `user`), la misma compuerta del panel web. Usuario ausente, `active=false` o sin esa capacidad niegan. `users.access_panel` no interviene (2026-12-07). |
 | Fallo de datos | Los errores de base de datos se propagan; nunca se interpretan como usuario elegible. |
 | Denegación | `AUTH_PANEL_ACCESS_DENIED`, HTTP 403, sin indicar qué condición falló. |
-| Roles y scope | Roles GLOBAL y asignaciones no participan en el login. Después de autenticar, cada operación exige permiso RBAC y scope backend. |
+| Roles y scope | La entrada solo mira el rol global (vía `admin_panel.access`); las asignaciones de club no participan en el login. Después de autenticar, cada operación exige permiso RBAC y scope backend. |
 | Persistencia | En la rama, `admin_auth_sessions` extiende 1:1 a Better Auth `sessions`; guarda familia, superficie, cliente, assurance, assignment opcional, expiración absoluta y revocación. La sesión opaca interna usa ventana de 7 días y límite absoluto de 30 días. |
 | Token admin | JWT HS256 de acceso por 15 minutos con `iss='https://api.sacdia.app'`, `aud='sacdia-admin-api'`, `surface='admin'`, `client_type='ios'`, `sid`, `jti`, `aal`, `amr` y `mfa_pending=false`; no incluye email. Para `aal1`, `amr=['pwd']`; para `aal2`, `amr=['pwd','otp']`. Los identificadores deben ser claims canónicos sin espacios periféricos. |
 | Tiempo del token | `iat`, `exp` y `accessTokenExpiresAt` derivan del mismo segundo epoch: `exp = iat + 900`, sin divergencia entre la expiración pública y la firmada. |
