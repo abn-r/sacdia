@@ -66,7 +66,7 @@ Banderas que condicionan escenarios: `FAMILY_TEEN_LOGIN_ENABLED` (3a), `FAMILY_L
 | C10 | Cuenta social de un menor de 13 (fecha guardada en paso 2) | Bloqueada al guardar la fecha; no queda cuenta usable | | |  |
 | C11 | Cuenta social sin fecha de nacimiento (AGEU) | Superficie restringida hasta guardar la fecha | | |  |
 | C12 | Cuenta desactivada por admin (`active=false`) | No entra, mensaje claro | | | ❌ R5-02 → ✅ corregido (integrado en `development` el 2026-12-07: sacdia-backend#712 y sacdia-app#325) |
-| C13 | Cuenta sin `access_app` | No entra a la app (acceso denegado), sin bucle | | | ❌ R5-05: entra igual; nadie en auth mira `access_app` |
+| C13 | Cuenta sin `access_app` | No entra a la app (acceso denegado), sin bucle | | | ❌ R5-05: entra igual; nadie en auth mira `access_app`. Decisión: el panel retira el interruptor (escenario descartado) |
 | C14 | Cuenta eliminada (DEL) | No entra; credenciales antiguas no sirven | | |  |
 | C15 | MFA activo en la cuenta | Pide código o se documenta que la app no lo soporta | | | ❌ R5-06: no pide código; «Iniciaste sesión, pero no pudimos cargar tu cuenta» → corregido (integrado en `development` el 2026-12-07: sacdia-app#325): pantalla de código tras el login. ✅ Verificado en vivo 2026-12-06: código incorrecto muestra error; correcto entra al post-registro |
 

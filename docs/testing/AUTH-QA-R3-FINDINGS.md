@@ -136,6 +136,7 @@ Notas:
 - Pasos (API): `PATCH /admin/users/:id {"access_app": false}` sobre `qa.r4.b1@sacdia.test`. El login responde 200 con tokens y `/auth/me` responde normal; la app entra al inicio. Se restauró `access_app: true`.
 - Causa: ni el login (`be/src/better-auth/better-auth.service.ts`) ni `be/src/auth/strategies/jwt.strategy.ts` ni `/auth/me` leen `users.access_app`. Solo se escribe (`be/src/admin/admin-users.service.ts:1088`) y se devuelve en listados. El panel ofrece el interruptor como control de acceso por superficie, así que el admin cree que bloqueó la app.
 - Fix propuesto: decidir la semántica primero. Si es control de acceso, el backend debe rechazar las sesiones de la app (cliente identificado de forma fiable, no por un encabezado que el cliente elige) con un código propio, y la app mostrar un aviso como el de cuenta desactivada. Si no lo es, quitar o renombrar el interruptor en el panel.
+- Decisión (2026-12-07): quitarlo. El backend no distingue la app del panel de forma fiable y `onboarding_mode = panel_only` ya cubre las cuentas que solo usan el panel. El panel deja de mostrar el interruptor «App móvil» y la fila «Acceso a la app» de la ficha. Pendiente de merge (PR sacdia-admin#332).
 
 ### R5-06 — la app no tiene flujo de MFA: una cuenta con TOTP no puede entrar (Alta)
 - Pasos: Lucas activó TOTP por API (`POST /auth/mfa/enroll` + verificación). En la app, login con contraseña correcta → «Iniciaste sesión, pero no pudimos cargar tu cuenta. Inténtalo de nuevo.» Reintentar repite lo mismo. No pide código ni explica por qué.
