@@ -12,7 +12,7 @@
 | Participante (o delegado con ownership) | `user_certifications:manage` | Borrador, evidencias, envío, cierre |
 | Lector delegado | `user_certifications:read` | Progreso y detalle de requisito |
 | Configurador LF | `certifications:configure`, `certifications:publish` | `/admin/certifications/*` |
-| Revisor LF (`director-lf`, `assistant-lf`, `admin`, `assistant-admin` (Pendiente de merge (PR sacdia-backend #715)), `super-admin`) | `certifications:review` | Bandejas `/certifications/reviews/*` |
+| Revisor LF (`director-lf`, `assistant-lf`, `admin`, `assistant-admin`, `super-admin`) | `certifications:review` | Bandejas `/certifications/reviews/*` |
 | Certificador LF (mismos roles) | `certifications:certify` | `POST .../reviews/final/:enrollmentId/certify` |
 
 Scope de revisión: mismo `local_field_id` que el participante, o acceso global (`admin`/`super-admin` sin campo local asignado). El participante **no** puede revisar su propio expediente.
@@ -67,7 +67,7 @@ Errores frecuentes: `CERT_REQUIREMENT_INCOMPLETE`, `CERT_EVIDENCE_INVALID_TYPE`,
 3. **Descarga de evidencia:** `GET /certifications/reviews/requirements/:progressId/evidences/:evidenceId/download` — URL firmada on-demand (TTL 15 min); solo evidencias activas `CONFIRMED` dentro de scope
 4. **Decisión:**
    - Aprobar: `POST .../approve` con `{ lock_version, comment? }`
-   - Devolver: `POST .../request-changes` con `{ lock_version, comment }` (**obligatorio**, 5 a 500 caracteres recortados (Pendiente de merge (PR sacdia-backend #715)))
+   - Devolver: `POST .../request-changes` con `{ lock_version, comment }` (**obligatorio**, 5 a 500 caracteres recortados)
 
 Cada decisión registra evento en `certification_review_events`. Fuera de scope → `403 CERT_REVIEW_SCOPE_FORBIDDEN`.
 
@@ -88,7 +88,7 @@ Cada decisión registra evento en `certification_review_events`. Fuera de scope 
 1. **Bandeja de cierres:** `GET /certifications/reviews/final` (incluye `SUBMITTED_FOR_FINAL_REVIEW` y `APPROVED` para habilitar Certificar)
 2. **Ver comprobante:** `GET /certifications/reviews/final/:enrollmentId/closeout-evidence/download` (URL firmada on-demand, TTL 15 min)
 3. **Aprobar comprobante:** `POST /certifications/reviews/final/:enrollmentId/approve-closeout-evidence` → inscripción `APPROVED`
-4. **Devolver cierre:** `POST .../request-changes` con comentario obligatorio (5 a 500 caracteres recortados (Pendiente de merge (PR sacdia-backend #715))) → inscripción `CHANGES_REQUESTED`; participante corrige y reinicia desde requisitos/cierre según corresponda
+4. **Devolver cierre:** `POST .../request-changes` con comentario obligatorio (5 a 500 caracteres recortados) → inscripción `CHANGES_REQUESTED`; participante corrige y reinicia desde requisitos/cierre según corresponda
 
 ### Certificador
 
@@ -104,7 +104,7 @@ Ruta: `/dashboard/certifications/reviews` (tabs **Requisitos** / **Cierres**).
 
 - Visibilidad: `certifications:review`. Botón **Certificar** además requiere `certifications:certify`.
 - Cliente API: `sacdia-admin/src/lib/api/certification-reviews.ts`.
-- Requisitos: filtro default `SUBMITTED`; detalle en Sheet; “Ver” pide URL firmada al click (no se cachea); devolver exige comentario de 5 a 500 caracteres recortados (Pendiente de merge (PR sacdia-backend #715)).
+- Requisitos: filtro default `SUBMITTED`; detalle en Sheet; “Ver” pide URL firmada al click (no se cachea); devolver exige comentario de 5 a 500 caracteres recortados.
 - Cierres: aprobar/devolver comprobante; certificar con diálogo de confirmación sobre filas `APPROVED`.
 - Sin paginación en esta fase (bandejas cortas).
 
