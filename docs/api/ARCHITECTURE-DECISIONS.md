@@ -335,7 +335,7 @@ Nuevo módulo NestJS en `src/rbac/` registrado en `app.module.ts`:
 
 ### ✅ DECISIÓN APROBADA — AÚN NO EXPUESTA EN RUNTIME (2026-07-10)
 
-> **Actualización 2026-12-07:** la compuerta de superficie es una sola para el panel web y el admin iOS: `active === true` y la capacidad `admin_panel.access` (rol global distinto de `user`). `users.access_panel` deja de ser compuerta y el panel retira su interruptor (Pendiente de merge (PR sacdia-admin#333)). La rama `codex/sacdia-admin-ios-auth` ya no existe en el remoto; al retomarla, `AdminEligibilityService` usa esta regla. Las filas «Gate de superficie» y «Roles y scope» ya la reflejan; el resto de menciones a `access_panel` en esta sección describen la rama anterior.
+> **Actualización 2026-12-07:** la compuerta de superficie es una sola para el panel web y el admin iOS: `active === true` y la capacidad `admin_panel.access` (rol global distinto de `user`). `users.access_panel` deja de ser compuerta y el panel retira su interruptor (integrado en `development` el 2026-12-07, sacdia-admin#333). La rama `codex/sacdia-admin-ios-auth` ya no existe en el remoto; al retomarla, `AdminEligibilityService` usa esta regla. Las filas «Gate de superficie» y «Roles y scope» ya la reflejan; el resto de menciones a `access_panel` en esta sección describen la rama anterior.
 
 #### Contexto
 

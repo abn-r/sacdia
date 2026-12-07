@@ -591,7 +591,7 @@ DELETE /v1/auth/mfa/disable
 
 ### Sesión administrativa nativa (implementación privada en rama)
 
-> **Actualización 2026-12-07:** la elegibilidad pasa a ser `active === true` más la capacidad `admin_panel.access`, la misma compuerta del panel web; `access_panel` deja de contar (Pendiente de merge (PR sacdia-admin#333)). La rama citada abajo ya no existe en el remoto.
+> **Actualización 2026-12-07:** la elegibilidad pasa a ser `active === true` más la capacidad `admin_panel.access`, la misma compuerta del panel web; `access_panel` deja de contar (integrado en `development` el 2026-12-07, sacdia-admin#333). La rama citada abajo ya no existe en el remoto.
 
 La rama backend `codex/sacdia-admin-ios-auth`, hasta `ee84d2d`, implementa servicios privados para una sesión administrativa stateful sobre Better Auth:
 
