@@ -13,6 +13,16 @@
 **Auth detectada (development)**: Public 13 · JWT u Optional JWT 920 (cifras del 2026-11-04; no se recalcularon con el recuento de 2026-11-09)
 
 > [!NOTE]
+> **QA de autenticación, ronda 5 (2026-12-07)**, en `development` (PRs sacdia-backend #712 y sacdia-app #325, mergeados): **sin endpoints nuevos**. Cambian de contrato:
+> - `POST /auth/login` y `POST /auth/oauth/:provider/token`: una cuenta con `users.active = false` recibe 403 `AUTH_ACCOUNT_DISABLED`, sin sesión ni token. Con contraseña, solo después de verificarla: con una contraseña incorrecta sigue el 401 genérico.
+> - `POST /auth/refresh`: rechaza la sesión de una cuenta inactiva (401 `AUTH_SESSION_EXPIRED`).
+> - `PATCH /admin/users/:userId`: `active: false` (y la aprobación en `false`) borra las sesiones de la cuenta, pone en lista negra los JWT emitidos hasta ese segundo (8 h) e invalida su caché de autorización.
+> - `GET /auth/me`: nuevo `data.last_club_membership_outcome` (`status` `rejected` | `expired`, `club_name`, `club_type_name`, `reason` solo en rechazos, `decided_at`) cuando la última solicitud de ingreso terminó así y no hay nada más reciente. `null` en cualquier otro caso, y siempre para dispositivos vinculados y adultos liberados. Solo informativo: no concede nada.
+> - `POST /club-sections/:clubSectionId/membership-requests/:assignmentId/reject` y el cron de vencimiento: si la persona no tiene otra asignación activa ni pendiente, reabren la selección de club como la cancelación (`users_pr.club_selection_complete = false` y `complete = false`; un `club_exempt` conserva `complete`). Ver [membership-requests.md](../features/membership-requests.md).
+> - Sin cambio de contrato pero documentado: con TOTP activo, `GET /auth/me` con el token `aal1` del login responde 403 `GUARD_MFA_REQUIRED`; el cliente envía el código a `POST /auth/mfa/verify`. Ese endpoint acepta solo el TOTP de 6 dígitos (los códigos de respaldo no inician sesión).
+> - `users.access_app = false` todavía no impide entrar a la app (nadie lo lee al iniciar sesión ni en `/auth/me`); queda pendiente de una decisión de producto.
+
+> [!NOTE]
 > **Informes mensuales en el detalle de club y entrega automática 2026-12-05**, en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados): **2 endpoints nuevos**, `GET /clubs/:clubId/monthly-reports` y `GET /clubs/:clubId/monthly-reports/:reportId/pdf` (tabla «monthly-reports»). Los totales de la cabecera no se recalcularon (suman 2 `GET`). El cierre automático del mes ahora entrega el informe: genera y pasa a `submitted` con `submitted_by = null`. `POST /monthly-reports/:reportId/submit` sigue, pero ningún cliente lo llama. `PATCH /monthly-reports/:reportId/manual-data` registra en `audit_logs` el evento `monthly_report` / `MANUAL_DATA_CAPTURED` con quien capturó (en lugar del registro HTTP genérico). Detalle en [monthly-reports.md](../features/monthly-reports.md).
 
 > [!NOTE]
