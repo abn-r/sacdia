@@ -1,6 +1,6 @@
 # Informes trimestrales y anuales por sección
 
-Estado: propuesta de diseño (2026-12-07). Sin implementar.
+Estado: implementado (2026-12-07) en sacdia-backend #716 y sacdia-admin #335, mergeados en `development`. La migración `20261207120000_periodic_reports_per_section` no está aplicada en ninguna rama de Neon todavía.
 
 ## Problema
 

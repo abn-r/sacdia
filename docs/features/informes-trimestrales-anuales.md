@@ -1,7 +1,7 @@
 # Informes trimestrales y anuales de club
 
 **Estado**: IMPLEMENTADO PARCIAL
-**Verificado contra código**: 2026-12-07 (`development`; rediseño de backend #653, admin #304 y app #256; la migración `20261112120000_periodic_reports_from_monthly` está aplicada en `development`, `staging` y `production` el 2026-11-12). Desde 2026-12-07 los informes son **uno por sección de club** (backend #716, mergeado; admin: Pendiente de merge (PR #335 de sacdia-admin)). Diseño: [informes-periodicos-por-seccion.md](../plans/informes-periodicos-por-seccion.md). La migración `20261207120000_periodic_reports_per_section` **no está aplicada en ninguna rama de Neon todavía**
+**Verificado contra código**: 2026-12-07 (`development`; rediseño de backend #653, admin #304 y app #256; la migración `20261112120000_periodic_reports_from_monthly` está aplicada en `development`, `staging` y `production` el 2026-11-12). Desde 2026-12-07 los informes son **uno por sección de club** (backend #716 y admin #335, mergeados). Diseño: [informes-periodicos-por-seccion.md](../plans/informes-periodicos-por-seccion.md). La migración `20261207120000_periodic_reports_per_section` **no está aplicada en ninguna rama de Neon todavía**
 **Dominio relacionado**: [monthly-reports.md](monthly-reports.md)
 
 ## Descripcion de dominio
@@ -10,7 +10,7 @@ Además del informe mensual por inscripción, el backend genera dos informes por
 
 ## Que existe (verificado contra codigo)
 
-> Esta sección describe el comportamiento vigente en `development` (backend #653 y #716, app #256; admin #304 y, marcado aparte, el #335).
+> Esta sección describe el comportamiento vigente en `development` (backend #653 y #716, app #256; admin #304 y #335).
 
 ### Origen de los datos
 
@@ -95,7 +95,7 @@ Reglas verificadas:
 - **Recalcular** aparece solo sobre un informe cerrado y solo para `super-admin` y `admin` globales con `reports:update` (capacidad de servidor `reports.regenerate_periodic` en la capacidad `regenerate` de la pantalla), con diálogo de confirmación; la descarga del PDF aparece con la capacidad `download` en cualquier estado. La directiva muestra el rol traducido (mismas etiquetas `roles.*` que el resto del panel).
 - La pestaña de informes del detalle de club muestra trimestrales y anuales solo con la capacidad `reports.view_periodic`, enlaza cada fila con su detalle y muestra un error si una de las dos llamadas falla.
 - Procedencia: admin #304.
-- **Por sección** (Pendiente de merge (PR #335 de sacdia-admin)): hasta que se integre, el admin sigue llamando a `generate` con `club_id` y el backend lo rechaza, así que ambos PR deben entrar seguidos. El cambio:
+- **Por sección** (admin #335):
   - La pestaña Informes del club muestra un solo estado por periodo y una fila por sección que lleva a su informe («Sin informe» si falta; «—» si la sección no existía en ese periodo).
   - El detalle trae un selector de sección, los meses «No aplica» y el saldo inicial.
   - Las listas de `dashboard/reports` suman la columna Sección (sin filtro por sección por ahora; el backend ya acepta `clubSectionId`).
@@ -117,6 +117,5 @@ Reglas verificadas:
 ## Gaps y pendientes
 
 - Aplicar `20261207120000_periodic_reports_per_section` en cada rama de Neon y correr `pnpm reports:regenerate-periodic --apply`; hasta entonces el backend `development` espera una columna que la base no tiene. Después de la migración y antes del script no hay informes trimestrales ni anuales.
-- Integrar sacdia-admin #335 (Pendiente de merge).
 - `annual_achievements_description` y `all_investitures_completed` del informe anual quedan siempre vacíos hasta que exista una fuente mensual.
 - `manual_data` y `pdf_url` quedan como columnas sin uso.
