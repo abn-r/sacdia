@@ -78,7 +78,7 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
   - Gates del panel:
     - `clubs.sections.update` usa `club_sections.manage`.
     - `clubs.manage_roles` y `clubs.revoke_roles` usan `club_roles.assign_section`.
-    - `clubs.annual_enroll` usa `club_members.annual_continuations`.
+    - `clubs.annual_enroll` usa `club_members.annual_continuations`. La pantalla `annual_continuations` del catálogo (panel y app) usa esa misma capability más `club_members:approve`, así que unión y división ya no la ven (Pendiente de merge (PR sacdia-backend #715)).
     - «Ver perfil» requiere `users.view_detail`.
     - El tab Informes usa `reports.view_club_periodic` (`clubs.reports`). Quien no abre las pantallas de informes (el pastor) descarga el PDF por la ruta del club (`clubs.reports_download`).
   - Acceso del pastor (2026-12-04, en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados)):
@@ -146,12 +146,12 @@ Flujo de la constancia de consejería (ver requisito 18). La persona la sube des
 | Revisor | Ve a las personas de |
 | --- | --- |
 | `super-admin` | Todos, aunque no tengan club |
-| `admin` | Personas de los clubes de su territorio ancla (Unión, si no Campo Local, si no División); sin ancla, nadie (2026-12-04) |
+| `admin`, `assistant-admin` | Personas de los clubes de su territorio ancla (Unión, si no Campo Local, si no División); sin ancla, nadie (2026-12-04; `assistant-admin` pendiente de merge, PR sacdia-backend #715) |
 | `director-lf`, `assistant-lf` | Clubes de su Campo Local |
 | `coordinator`, `zone-coordinator`, `general-coordinator` | Secciones de sus asignaciones de coordinador activas (el territorio que ya usa la coordinación) |
 | `pastor` | Clubes de los distritos que tiene asignados como pastor de distrito, mientras tenga cuenta activa y el rol `pastor` (misma regla que las autorizaciones de investidura) |
 
-El director del club nunca revisa; `assistant-admin` y los roles de unión y DIA tampoco tienen el permiso. Nadie revisa su propia constancia, ni siquiera un admin (403 `SERVICE_CREDENTIAL_SELF_REVIEW`; sus propias constancias tampoco aparecen en su bandeja). Una constancia fuera del alcance responde 404, igual que una inexistente.
+El director del club nunca revisa; los roles de unión y DIA tampoco tienen el permiso. `assistant-admin` lo recibe igual que `admin` (pendiente de merge, PR sacdia-backend #715; migración `20261207130000_assistant_admin_service_credentials`). Nadie revisa su propia constancia, ni siquiera un admin (403 `SERVICE_CREDENTIAL_SELF_REVIEW`; sus propias constancias tampoco aparecen en su bandeja). Una constancia fuera del alcance responde 404, igual que una inexistente.
 
 **Estados.** `PENDING_REVIEW` (confirmada, esperando), `APPROVED` y `REJECTED`. Una aprobación basta: se guarda `reviewed_by_id`, `reviewed_at` y `reviewer_role`, el rol por el que se concedió el alcance (si el revisor tiene varios, gana el primero de: `super-admin`, `admin`, Campo Local, coordinador, `pastor`). Aprobar admite una fecha de vencimiento futura opcional (`expires_at`); vencida deja de contar. Rechazar exige un motivo de 5 a 500 caracteres que ve el dueño. Decidida una vez, la constancia no se vuelve a decidir (409 `SERVICE_CREDENTIAL_NOT_PENDING`); si la rechazan, la persona sube una nueva. Cada decisión escribe un evento de auditoría crítico (`SERVICE_CREDENTIAL_APPROVED` o `SERVICE_CREDENTIAL_REJECTED`) en la misma transacción y avisa al dueño por notificación.
 
