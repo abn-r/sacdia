@@ -254,6 +254,8 @@ Notas vigentes:
 - los endpoints MFA requieren JWT;
 - `POST /auth/mfa/verify` admite token `aal1` (`mfa_pending: true`) y devuelve un nuevo `accessToken` `aal2` cuando verifica el código;
 - `GET /auth/mfa/status` puede consultarse con token `aal1`;
+- con token `aal1`, `GET /auth/me` responde 403 `GUARD_MFA_REQUIRED`: el cliente no debe borrar la sesión, sino pedir el código y llamar `POST /auth/mfa/verify` (la app móvil lo hace desde el 2026-12-07, sacdia-app #325). El refresh posterior ya sale `aal2` porque la sesión queda marcada como verificada;
+- `POST /auth/mfa/verify` acepta solo el TOTP de 6 dígitos: los códigos de respaldo que devuelve el enrolamiento no inician sesión;
 - la superficie MFA pública vigente se limita a enrolar, verificar, consultar estado y deshabilitar.
 
 Límite importante del estado actual:

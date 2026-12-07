@@ -65,10 +65,10 @@ Banderas que condicionan escenarios: `FAMILY_TEEN_LOGIN_ENABLED` (3a), `FAMILY_L
 | C9 | Cancelar el diálogo de Google/Apple | Vuelve al login sin error crudo | | | ⚠️ entorno |
 | C10 | Cuenta social de un menor de 13 (fecha guardada en paso 2) | Bloqueada al guardar la fecha; no queda cuenta usable | | |  |
 | C11 | Cuenta social sin fecha de nacimiento (AGEU) | Superficie restringida hasta guardar la fecha | | |  |
-| C12 | Cuenta desactivada por admin (`active=false`) | No entra, mensaje claro | | | ❌ R5-02 → ✅ corregido (pendiente de merge: sacdia-backend#712 y sacdia-app#325) |
+| C12 | Cuenta desactivada por admin (`active=false`) | No entra, mensaje claro | | | ❌ R5-02 → ✅ corregido (integrado en `development` el 2026-12-07: sacdia-backend#712 y sacdia-app#325) |
 | C13 | Cuenta sin `access_app` | No entra a la app (acceso denegado), sin bucle | | | ❌ R5-05: entra igual; nadie en auth mira `access_app` |
 | C14 | Cuenta eliminada (DEL) | No entra; credenciales antiguas no sirven | | |  |
-| C15 | MFA activo en la cuenta | Pide código o se documenta que la app no lo soporta | | | ❌ R5-06: no pide código; «Iniciaste sesión, pero no pudimos cargar tu cuenta» → corregido (pendiente de merge: sacdia-app#325): pantalla de código tras el login. ✅ Verificado en vivo 2026-12-06: código incorrecto muestra error; correcto entra al post-registro |
+| C15 | MFA activo en la cuenta | Pide código o se documenta que la app no lo soporta | | | ❌ R5-06: no pide código; «Iniciaste sesión, pero no pudimos cargar tu cuenta» → corregido (integrado en `development` el 2026-12-07: sacdia-app#325): pantalla de código tras el login. ✅ Verificado en vivo 2026-12-06: código incorrecto muestra error; correcto entra al post-registro |
 
 ## D. Recuperación de contraseña e invitación
 
@@ -91,12 +91,12 @@ Banderas que condicionan escenarios: `FAMILY_TEEN_LOGIN_ENABLED` (3a), `FAMILY_L
 | E4 | Paso 3: solicitud pendiente → cancelar y elegir otro club | Permite re-elegir | | | ✅ R3-01 corregido |
 | E5 | Paso 3: solicitud duplicada (409) | Mensaje de conflicto, no avanza como éxito | | | ✅ API |
 | E6 | Paso 3: «Solo soy tutor de menores» | Cierra post-registro y lleva a Mi familia | ✅ | |  |
-| E7 | `club_exempt` (CRD sin club) | Solo 2 pasos; entra al hub de coordinación | | | ❌ R5-01 → ✅ corregido (pendiente de merge: sacdia-app#325); de punta a punta con `admin@sacdia.com` |
+| E7 | `club_exempt` (CRD sin club) | Solo 2 pasos; entra al hub de coordinación | | | ❌ R5-01 → ✅ corregido (integrado en `development` el 2026-12-07: sacdia-app#325); de punta a punta con `admin@sacdia.com` |
 | E8 | `panel_only` (PNL) | Sin asistente; única pantalla de cuenta solo de panel con «Cerrar sesión» y «Comprobar de nuevo» | | | ⏸️ no alcanzable: ningún rol global da `panel_only` |
 | E9 | `panel_only` tutor | Además ve «Mi familia» y navega `/family/**` | | | ⏸️ no alcanzable: ningún rol global da `panel_only` |
 | E10 | `panel_only` sin dependientes | No puede dar de alta su primer menor (límite conocido) | | | ⏸️ no alcanzable: ningún rol global da `panel_only` |
 | E11 | Solicitud aprobada por la directiva | Al volver / refrescar, entra con su club | | | ✅ |
-| E12 | Solicitud rechazada o vencida | Estado visible y forma de volver a solicitar | | | ❌ R5-04: rechazada → «No se pudo cargar el dashboard», sin motivo ni forma de volver a solicitar (vencida no probada) → ✅ corregido (pendiente de merge: sacdia-backend#712 y sacdia-app#325): rechazada abre el paso 3 con club y motivo, verificado en vivo; vencida solo por tests |
+| E12 | Solicitud rechazada o vencida | Estado visible y forma de volver a solicitar | | | ❌ R5-04: rechazada → «No se pudo cargar el dashboard», sin motivo ni forma de volver a solicitar (vencida no probada) → ✅ corregido (integrado en `development` el 2026-12-07: sacdia-backend#712 y sacdia-app#325): rechazada abre el paso 3 con club y motivo, verificado en vivo; vencida solo por tests |
 
 ## F. Sesión en curso
 
