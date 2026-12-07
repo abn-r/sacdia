@@ -151,7 +151,7 @@ Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED
 
 `POST /annual-folders/:folderId/sections/:templateSectionId/confirm-union`
 
-- **DTO**: `{ decision: 'APPROVED' | 'REJECTED_OVERRIDE', notes?: string }`
+- **DTO**: `{ decision: 'APPROVED' | 'REJECTED_OVERRIDE', notes?: string }`; con `REJECTED_OVERRIDE`, `notes` es obligatorio (5 a 500 caracteres recortados (Pendiente de merge (PR sacdia-backend #715)))
 - **Permiso**: `annual_folders:evaluate` con `type: 'global'`
 - **Precondiciones**:
   - `annual_folders.requires_union_confirmation === true`

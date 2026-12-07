@@ -327,8 +327,8 @@ El dominio separa **browse de catálogo**, **progresión del participante**, **c
 | `user_certifications:manage` | owner `userId` o grant explícito | Inscribir, borrador/envío de requisitos, evidencias, cierre y abandono | Subconjunto de liderazgo + `assistant-lf` + admin |
 | `certifications:configure` | global | CRUD de definiciones, versiones `DRAFT`, reglas y árbol | `director-lf`, `assistant-lf`, `admin`, `super-admin` |
 | `certifications:publish` | global | Publicar o retirar versiones | `director-lf`, `assistant-lf`, `admin`, `super-admin` |
-| `certifications:review` | global + alcance institucional | Bandejas y decisiones sobre requisitos y cierre | `director-lf`, `assistant-lf`, `admin`, `super-admin` |
-| `certifications:certify` | global + alcance institucional | Marcar inscripción como `CERTIFIED` | `director-lf`, `assistant-lf`, `admin`, `super-admin` |
+| `certifications:review` | global + alcance institucional | Bandejas y decisiones sobre requisitos y cierre | `director-lf`, `assistant-lf`, `admin`, `assistant-admin` (Pendiente de merge (PR sacdia-backend #715), migración `20261207120000_assistant_admin_certifications`), `super-admin` |
+| `certifications:certify` | global + alcance institucional | Marcar inscripción como `CERTIFIED` | `director-lf`, `assistant-lf`, `admin`, `assistant-admin` (Pendiente de merge (PR sacdia-backend #715), migración `20261207120000_assistant_admin_certifications`), `super-admin` |
 
 `certifications:read` (browse de tipos de certificación) permanece distinto de `user_certifications:*`; ver `docs/canon/runtime-user-certifications.md`.
 

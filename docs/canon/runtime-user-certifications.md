@@ -49,8 +49,8 @@ Grants: liderazgo de club + `assistant-lf` (GLOBAL) + JOIN copies + admin/super-
 | --- | --- |
 | `certifications:configure` | Crear/editar certificaciones, versiones `DRAFT`, reglas y árbol |
 | `certifications:publish` | Publicar o retirar versiones |
-| `certifications:review` | Bandejas y decisiones sobre requisitos y cierre |
-| `certifications:certify` | Marcar inscripción como `CERTIFIED` |
+| `certifications:review` | Bandejas y decisiones sobre requisitos y cierre (`assistant-admin` lo recibe con la migración `20261207120000_assistant_admin_certifications` (Pendiente de merge (PR sacdia-backend #715)))|
+| `certifications:certify` | Marcar inscripción como `CERTIFIED` (igual para `assistant-admin`)|
 
 Grants seed (GLOBAL): `director-lf`, `assistant-lf`, `admin`, `super-admin`.
 
