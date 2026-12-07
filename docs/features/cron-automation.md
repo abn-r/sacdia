@@ -288,8 +288,8 @@ Notas del inventario:
 - **Clase**: `AnnualReportsCronService`
 - **Cron**: `30 3 * * *`, zona `UTC` (diario, 03:30).
 - **Lock**: Redis `cron:annual-reports-auto-generate`, TTL 23 h.
-- **Propósito** congela (pasa a `finalized`, `finalized_by` `null`) los informes anuales de todos los años eclesiásticos que terminaron hace más de `reports.periodic_freeze_grace_days` días (15 por defecto), vía `AnnualReportsService.freezeDueReports()`. Es un catch-up diario idempotente: parte del inicio del año eclesiástico anterior al vigente, usa fechas de `America/Mexico_City`, recorre los clubes activos en serie, omite los ya finalizados y los clubes creados después del fin del año, y crea el borrador si falta. Antes generaba solo el último año terminado el 1 de enero.
-- **Flag**: `reports.annual_auto_generate_enabled` debe ser `true` (la migración `20261112120000_periodic_reports_from_monthly` la deja en `true`, aplicada solo en dev); sin la fila o con otro valor termina con 0 items. La gracia sale de `reports.periodic_freeze_grace_days` (entero >= 0; si es inválido, 15).
+- **Propósito** congela (pasa a `finalized`, `finalized_by` `null`) los informes anuales de todos los años eclesiásticos que terminaron hace más de `reports.periodic_freeze_grace_days` días (15 por defecto), vía `AnnualReportsService.freezeDueReports()`. Es un catch-up diario idempotente: parte del inicio del año eclesiástico anterior al vigente, usa fechas de `America/Mexico_City`, recorre en serie las **secciones de club que deben un informe** (uno por sección desde 2026-12-07, backend #716: le aplica al menos un mes del año y está activa o tiene informes mensuales en él), omite los ya finalizados y las secciones creadas después del fin del año, y crea el borrador si falta. Antes generaba solo el último año terminado el 1 de enero.
+- **Flag**: `reports.annual_auto_generate_enabled` debe ser `true` (la migración `20261112120000_periodic_reports_from_monthly` la deja en `true`, aplicada en `development`, `staging` y `production` el 2026-11-12); sin la fila o con otro valor termina con 0 items. La gracia sale de `reports.periodic_freeze_grace_days` (entero >= 0; si es inválido, 15).
 - **Condiciones skip**: lock no adquirido; flag apagado; no hay año eclesiástico vigente o fuera de gracia. Los errores fatales se capturan y se loguean.
 - **Notifica**: no.
 
@@ -300,8 +300,8 @@ Notas del inventario:
 - **Clase**: `QuarterlyReportsCronService`
 - **Cron**: `0 3 * * *`, zona `UTC` (diario, 03:00).
 - **Lock**: Redis `cron:quarterly-reports-auto-generate`, TTL 23 h.
-- **Propósito** congela los informes trimestrales de todos los trimestres que terminaron hace más de `reports.periodic_freeze_grace_days` días (15 por defecto), vía `QuarterlyReportsService.freezeDueReports()`. Catch-up diario idempotente con el mismo alcance que el anual (desde el inicio del año eclesiástico anterior, `America/Mexico_City`, clubes activos en serie, omite finalizados). Antes generaba el trimestre recién terminado el día 1 de enero, abril, julio y octubre.
-- **Flag**: `reports.quarterly_auto_generate_enabled` debe ser `true` (la migración `20261112120000_periodic_reports_from_monthly` la deja en `true`, aplicada solo en dev).
+- **Propósito** congela los informes trimestrales de todos los trimestres que terminaron hace más de `reports.periodic_freeze_grace_days` días (15 por defecto), vía `QuarterlyReportsService.freezeDueReports()`. Catch-up diario idempotente con el mismo alcance que el anual (desde el inicio del año eclesiástico anterior, `America/Mexico_City`, secciones que deben un informe en serie, omite finalizados). Genera y congela un informe por sección, no por club (backend #716, 2026-12-07). Antes generaba el trimestre recién terminado el día 1 de enero, abril, julio y octubre.
+- **Flag**: `reports.quarterly_auto_generate_enabled` debe ser `true` (la migración `20261112120000_periodic_reports_from_monthly` la deja en `true`, aplicada en `development`, `staging` y `production` el 2026-11-12).
 - **Condiciones skip**: lock no adquirido; flag apagado. Los errores fatales se capturan y se loguean.
 - **Notifica**: no.
 

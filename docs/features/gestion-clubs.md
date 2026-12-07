@@ -73,7 +73,7 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
     | `director-lf`, `assistant-lf` | Asigna y quita cargos, designa director, cambia director, inscribe, desactiva o reactiva el club, habilita o deshabilita secciones. No edita los datos del club |
     | Unión y división | Solo lectura, más informes |
     | Coordinadores | Solo las secciones que cubren. Sin Informes, sin Historial, sin acciones y sin perfil |
-    | Pastor | Clubes de sus distritos, solo lectura: secciones, miembros, historial e informes trimestrales y anuales (cada fila descarga el PDF; no abre la pantalla del informe). Sin perfil |
+    | Pastor | Clubes de sus distritos, solo lectura: secciones, miembros, historial e informes trimestrales y anuales (una fila por sección y periodo, cada fila descarga el PDF; no abre la pantalla del informe). Sin perfil |
 
   - Gates del panel:
     - `clubs.sections.update` usa `club_sections.manage`.
