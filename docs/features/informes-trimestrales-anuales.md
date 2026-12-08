@@ -98,7 +98,11 @@ Reglas verificadas:
 - **Por sección** (admin #335):
   - La pestaña Informes del club muestra un solo estado por periodo y una fila por sección que lleva a su informe («Sin informe» si falta; «—» si la sección no existía en ese periodo).
   - El detalle trae un selector de sección, los meses «No aplica» y el saldo inicial.
-  - Las listas de `dashboard/reports` suman la columna Sección (sin filtro por sección por ahora; el backend ya acepta `clubSectionId`).
+  - Las listas de `dashboard/reports` suman la columna Sección.
+  - Pendiente de merge (PR admin #340):
+    - Las listas suman el filtro Sección, activo al elegir un club (`club_section_id` en la URL, `clubSectionId` al backend); cambiar o quitar el club limpia la sección en el mismo paso.
+    - En la pestaña Informes del club, una sección sin informe muestra el ícono «Sin informe» de la leyenda en lugar del texto, para que el nombre no se corte.
+    - El detalle dice «Lo que contó la sección» y la tarjeta Finanzas aclara «Solo movimientos de {sección}».
   - Los diálogos de generar piden la sección.
 
 ### App móvil
@@ -112,7 +116,7 @@ Reglas verificadas:
 - La migración `20261112120000_periodic_reports_from_monthly` solo toca `system_config` (las dos banderas y la gracia); no cambia el esquema.
 - La migración `20261207120000_periodic_reports_per_section` agrega `club_section_id`, mueve las llaves y **borra todas las filas existentes** (eran por club y no se pueden repartir por sección) solo en su primera corrida; es idempotente. Se aplica a mano con `psql` en cada rama de Neon. **No está aplicada en ninguna rama todavía.**
 - `computed_data` agrega `section`, `months_applicable` y `finances.opening_balance` (ver Origen de los datos). Los informes calculados antes del cambio no traen esos campos; el PDF lo tolera.
-- Script de regeneración: `pnpm reports:regenerate-periodic` (`scripts/regenerate-periodic-reports.ts`). Tras la migración crea y calcula el informe de cada sección en cada periodo con informes mensuales enviados y congela los que pasaron la gracia. Por defecto es una corrida en seco; `--apply` escribe y `--section N` limita a una sección.
+- Script de regeneración: `pnpm reports:regenerate-periodic` (`scripts/regenerate-periodic-reports.ts`). Tras la migración crea y calcula el informe de cada sección en cada periodo con informes mensuales enviados y congela los que pasaron la gracia. Por defecto es una corrida en seco; `--apply` escribe y `--section N` limita a una sección. Pendiente de merge (PR backend #720): si el arranque falla (variables de entorno inválidas, proveedor faltante), el script imprime el error y sale con código 1; antes salía con código 1 sin mensaje. Lo mismo en `backfill-monthly-report-pdfs.ts` y `family-profiles/majority-release-dry-run.ts`.
 
 ## Gaps y pendientes
 
