@@ -47,7 +47,7 @@ Además del `type`, `@AuthorizationResource` puede declarar `bind` para atar la 
 | `club_section` | la sección del path está en el alcance del actor | `development` (antes de la fase 5) |
 | `local_field` | el campo local del path está en el territorio del actor | `development` (antes de la fase 5) |
 | `union` | la unión del path está en el territorio del actor | `development` (antes de la fase 5) |
-| `camporee` | el camporee local del path está en el ámbito del actor; en escritura (`access: 'write'`) solo el campo local dueño y los roles admin, la dirección de unión o división sin rol admin es de solo lectura (403 `CAMPOREE_LOCAL_FIELD_ACCESS_DENIED`; pendiente de merge (backend, admin)) | `development` (antes de la fase 5) |
+| `camporee` | el camporee local del path está en el ámbito del actor; en escritura (`access: 'write'`) solo el campo local dueño y los roles admin, la dirección de unión o división sin rol admin es de solo lectura (403 `CAMPOREE_LOCAL_FIELD_ACCESS_DENIED`; sacdia-backend #719) | `development` (antes de la fase 5) |
 | `union_camporee` | solo la unión dueña del camporee de unión | `development` (antes de la fase 5) |
 | `club_enrollment_territory` | la inscripción anual del path pertenece al territorio del actor | `development` (antes de la fase 5) |
 | `union_camporee_participant` | unión dueña, o campo participante con fila activa en `union_camporee_local_fields`, o club con campo activo | `development` (fase 5, 2026-11-04) |
