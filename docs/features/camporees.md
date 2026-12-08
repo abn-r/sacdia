@@ -107,7 +107,7 @@ La inscripcion de miembros en camporees tiene implicaciones directas con el modu
 - **Autorizacion estricta**: Solo director puede eliminar camporees; director y subdirector pueden crearlos y gestionarlos. La lectura de eventos en app se habilita para roles operativos de club: director, subdirector, secretario, secretario-tesorero, tesorero y consejero.
 - **Apertura de agenda**: `agenda_visible_from` controla cuándo la app puede mostrar día/hora/sede/bloques de eventos. Si está vacío, la agenda completa se abre al iniciar el camporee (`start_date`). Antes de esa fecha, el endpoint preview sólo expone listado, tipo, descripción/requisitos y puntos.
 
-## Fase, contadores y regla de escritura (Pendiente de merge (PRs sacdia-backend #719, sacdia-admin #338 y sacdia-app #328))
+## Fase, contadores y regla de escritura (En `development` (PRs sacdia-backend #719, sacdia-admin #338 y sacdia-app #328, mergeados))
 
 - **Fase**: `GET /camporees`, `GET /camporees/:id`, `GET /camporees/union` y `GET /camporees/union/:camporeeId` devuelven `phase` ∈ `preparation`, `registration_open`, `registration_closed`, `in_progress`, `finished`, calculada por `CamporeeLifecyclePolicy.resolve` desde las fechas (incluida `club_registration_opens_at`, presente en listado y detalle).
 - **Contadores (solo filas de listado, no el detalle)**: `enrolled_clubs_count` y `enrolled_people_count` (filas activas en estado `registered` o `approved`; distinto del default de `GET .../clubs`, que también incluye `rejected`), `pending_count` (clubes + miembros + pagos pendientes, el mismo conjunto que `/pending`) y, solo en filas de unión, `local_fields_count` (campos locales participantes activos).

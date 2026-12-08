@@ -189,7 +189,7 @@ Admin: el cliente HTTP expone las seis rutas; la UI de catálogo crea/edita prod
 
 Admin visualiza el progreso de distribución; **no** impersona al director para `deliver-to-member`. Esa mutación vive en la app.
 
-**Bandeja, campos de display y motivos (Pendiente de merge (PRs sacdia-backend #719, sacdia-admin #338 y sacdia-app #328))**:
+**Bandeja, campos de display y motivos (En `development` (PRs sacdia-backend #719, sacdia-admin #338 y sacdia-app #328, mergeados))**:
 
 - `GET /camporee-orders/review-queue` (permiso `camporee-orders:review`, sin cambio) acepta `view` opcional: `review` (default, `PROOF_SUBMITTED`), `deliver` (`PAID`), `awaiting_payment` (`ISSUED`), `rejected` (`PROOF_REJECTED`), `closed` (`DELIVERED`, `CANCELLED`, `EXPIRED`). Responde `{ status, data, counts }`; `counts` trae las claves `review`, `deliver`, `awaiting_payment`, `rejected` y `closed` sobre todo el alcance del revisor e ignora `view`.
 - `GET /camporee-orders`, `GET /camporee-orders/:orderId` y la bandeja añaden campos de display resueltos en la misma consulta: `club_name`, `section_name` (nombre del tipo de club), `camporee_name` (camporee local; si no, el de unión), `issued_by_name`, y `rejection_reason`, `rejected_at`, `rejected_by_name` (del último comprobante cuando está `REJECTED`; `null` en otro caso y de nuevo `null` tras una re-subida).
