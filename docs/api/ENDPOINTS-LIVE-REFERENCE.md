@@ -2190,9 +2190,9 @@ POST/PATCH de instancia aceptan `honor_ids?: number[]` (máx. 20, únicos, honor
 #### Visibilidad del ranking y del desglose
 
 - `leaderboard` y `score-breakdown` responden `visibility` según el rol global del usuario:
-  - `full`: roles de administración (`ADMIN_SCOPE_ROLES`) y de campo local o unión (`FIELD_ADMIN_ROLES`). Todas las secciones inscritas, con su posición.
+  - `full`: roles de administración (`ADMIN_SCOPE_ROLES`) y de campo local, unión o división (`FIELD_ADMIN_ROLES`) cuyo territorio es dueño del camporee. Todas las secciones inscritas, con su posición. Pendiente de merge (PRs sacdia-backend #721 y sacdia-admin #341): el rol ya no basta; el territorio (`ActorScope.territorialTier()`) debe ser el campo local, la unión o la división del camporee local, o la unión o la división del camporee de unión. `super-admin` siempre ve `full`.
   - `district`: `pastor`. Las secciones de los distritos que tiene asignados en `district_investiture_pastors`, más las suyas, con la posición recalculada solo entre ellas.
-  - `own`: cualquier otro rol (roles de club). Solo sus propias secciones, con `rank: null`.
+  - `own`: cualquier otro rol (roles de club). Solo sus propias secciones, con `rank: null`. Pendiente de merge (PRs sacdia-backend #721 y sacdia-admin #341): también un rol de administración o de campo cuyo territorio no es dueño del camporee (un campo local en el camporee de su unión): ve las secciones de los clubes de su territorio, sin posición. Sin ancla territorial, solo las propias.
 - Cada fila del ranking lleva `rank`, `camporee_club_id`, `club_section_id`, `club_name`, `section_name`, `total_awarded_points`, `total_max_points`, `scored_events_count` y `percentage`.
 - `score-breakdown` responde `{ scope, visibility, events[], sections[] }`. `events` son los eventos activos con puntaje, en orden de agenda (`camporee_event_id`, `title`, `max_points`, `day_number`, `starts_at`). Cada sección es una fila del ranking más `results[]`, con la forma del puntaje oficial (ítems con `notes` del juez) y `camporee_event_id`.
 - `GET /camporee-events/:eventId/sections/:clubSectionId/score` aplica la misma visibilidad: un juez asignado al evento lee cualquier sección; el resto recibe 403 `CAMPOREE_SCORING_FORBIDDEN` si la sección queda fuera de su vista.
