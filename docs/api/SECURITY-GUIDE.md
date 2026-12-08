@@ -189,6 +189,16 @@ de un super-admin, y nadie restablece la suya por esta vía (para eso está
 `POST /auth/update-password`). `GET /admin/users/:userId/mfa/status` aplica
 solo el recorte territorial.
 
+Pendiente de merge (PR sacdia-backend #717): la misma regla de nivel se extiende
+a `DELETE /admin/users/:userId/sessions` (y `/sessions/:sessionId`),
+`PATCH /admin/users/:userId` y `PATCH /admin/users/:userId/approval`
+(`assertActorOutranksTarget` tras el recorte territorial). En las dos últimas,
+nadie desactiva ni rechaza su propia cuenta: 403
+`ADMIN_USER_CANNOT_DEACTIVATE_SELF`, también para `super-admin`. Sin fila
+`credential`, `POST /admin/users/:userId/password` responde 409
+`ADMIN_USER_PASSWORD_NOT_SET`. `GET /admin/users/:userId/sessions` sigue con
+solo el recorte territorial.
+
 ### Territorio ancla de `admin` y `assistant-admin` (2026-12-04)
 
 Solo `super-admin` es nacional. `admin` y `assistant-admin` quedan limitados al
