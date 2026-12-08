@@ -175,15 +175,15 @@ Admin: el cliente HTTP expone las seis rutas; la UI de catálogo crea/edita prod
 | POST | `/camporees/:camporeeId/orders` | `camporee-orders:create` | Emitir pedido de sección (camporee local) |
 | POST | `/union-camporees/:camporeeId/orders` | `camporee-orders:create` | Emitir pedido de sección (camporee de unión) |
 | GET | `/camporee-orders` | `camporee-orders:read` | Listar pedidos visibles (no colapsa suplementarios) |
-| GET | `/camporee-orders/review-queue` | `camporee-orders:review` | Bandeja de revisión LF; `view` opcional y `counts` (pendiente de merge (backend, admin), ver abajo) |
+| GET | `/camporee-orders/review-queue` | `camporee-orders:review` | Bandeja de revisión LF; `view` opcional y `counts` (ver abajo) |
 | GET | `/camporee-orders/:orderId` | `camporee-orders:read` | Detalle: cabecera, líneas nominadas, summary derivado, `distribution_status` |
 | GET | `/camporee-orders/:orderId/document` | `camporee-orders:read` | PDF del pedido |
 | GET | `/camporee-orders/:orderId/proof` | `camporee-orders:read` | Metadata / URL firmada del proof (TTL 900 s) |
 | POST | `/camporee-orders/:orderId/proof` | `camporee-orders:upload-proof` | Subir comprobante (JPG/PNG/WebP/PDF ≤10 MB, bucket `EVIDENCE_FILES`) |
 | POST | `/camporee-orders/:orderId/cancel` | `camporee-orders:create` **o** `:review` | Cancelar pedido |
 | POST | `/camporee-orders/:orderId/approve` | `camporee-orders:review` | Aprobar proof (maker-checker) |
-| POST | `/camporee-orders/:orderId/reject` | `camporee-orders:review` | Rechazar proof (motivo obligatorio, 5–500 caracteres; pendiente de merge (backend, admin)) |
-| POST | `/camporee-orders/:orderId/authorize-without-proof` | `camporee-orders:authorize-without-proof` | Excepción LF; motivo obligatorio (5–500 caracteres; pendiente de merge (backend, admin)) |
+| POST | `/camporee-orders/:orderId/reject` | `camporee-orders:review` | Rechazar proof (motivo obligatorio, 5–500 caracteres) |
+| POST | `/camporee-orders/:orderId/authorize-without-proof` | `camporee-orders:authorize-without-proof` | Excepción LF; motivo obligatorio (5–500 caracteres) |
 | POST | `/camporee-orders/:orderId/deliver` | `camporee-orders:deliver` | Entrega LF → sección (`PAID` → `DELIVERED`) |
 | POST | `/camporee-orders/:orderId/lines/:lineId/deliver-to-member` | `camporee-orders:distribute` | Director marca línea entregada al miembro |
 
