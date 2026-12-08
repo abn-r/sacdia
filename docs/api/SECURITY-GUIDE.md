@@ -189,7 +189,7 @@ de un super-admin, y nadie restablece la suya por esta vía (para eso está
 `POST /auth/update-password`). `GET /admin/users/:userId/mfa/status` aplica
 solo el recorte territorial.
 
-Pendiente de merge (PR sacdia-backend #717): la misma regla de nivel se extiende
+Desde sacdia-backend #717: la misma regla de nivel se extiende
 a `DELETE /admin/users/:userId/sessions` (y `/sessions/:sessionId`),
 `PATCH /admin/users/:userId` y `PATCH /admin/users/:userId/approval`
 (`assertActorOutranksTarget` tras el recorte territorial). En las dos últimas,
