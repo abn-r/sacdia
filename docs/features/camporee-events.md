@@ -308,7 +308,7 @@ Autorización:
 
 Visibilidad del ranking y del desglose (PR #633):
 
-- `GET .../leaderboard` y `GET .../score-breakdown` filtran por rol global y responden `visibility`: `full` para roles de administración y de campo local o unión (todas las secciones, con posición); `district` para `pastor` (secciones de sus distritos en `district_investiture_pastors` más las propias, con posición recalculada entre ellas); `own` para el resto (solo sus secciones, `rank: null`).
+- `GET .../leaderboard` y `GET .../score-breakdown` filtran por rol global y responden `visibility`: `full` para roles de administración y de campo local, unión o división cuyo territorio es dueño del camporee (todas las secciones, con posición; Pendiente de merge (PRs sacdia-backend #721 y sacdia-admin #341): antes bastaba el rol); `district` para `pastor` (secciones de sus distritos en `district_investiture_pastors` más las propias, con posición recalculada entre ellas); `own` para el resto (solo sus secciones, `rank: null`), incluido un rol de administración o de campo fuera del territorio dueño: un campo local en el camporee de su unión ve las secciones de sus clubes, sin posición (Pendiente de merge (PRs sacdia-backend #721 y sacdia-admin #341)). El panel no numera la vista `own` y avisa bajo la tabla qué secciones ve el usuario.
 - `score-breakdown` devuelve los eventos puntuables en orden de agenda y, por sección visible, sus resultados oficiales con ítems de rúbrica y comentarios del juez.
 - `GET /camporee-events/:eventId/sections/:clubSectionId/score` sigue la misma regla, salvo para un juez asignado al evento; fuera de la vista responde 403 `CAMPOREE_SCORING_FORBIDDEN`.
 
