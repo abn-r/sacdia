@@ -175,19 +175,26 @@ Admin: el cliente HTTP expone las seis rutas; la UI de catálogo crea/edita prod
 | POST | `/camporees/:camporeeId/orders` | `camporee-orders:create` | Emitir pedido de sección (camporee local) |
 | POST | `/union-camporees/:camporeeId/orders` | `camporee-orders:create` | Emitir pedido de sección (camporee de unión) |
 | GET | `/camporee-orders` | `camporee-orders:read` | Listar pedidos visibles (no colapsa suplementarios) |
-| GET | `/camporee-orders/review-queue` | `camporee-orders:review` | Bandeja de revisión LF (`PROOF_SUBMITTED`) |
+| GET | `/camporee-orders/review-queue` | `camporee-orders:review` | Bandeja de revisión LF; `view` opcional y `counts` (pendiente de merge (backend, admin), ver abajo) |
 | GET | `/camporee-orders/:orderId` | `camporee-orders:read` | Detalle: cabecera, líneas nominadas, summary derivado, `distribution_status` |
 | GET | `/camporee-orders/:orderId/document` | `camporee-orders:read` | PDF del pedido |
 | GET | `/camporee-orders/:orderId/proof` | `camporee-orders:read` | Metadata / URL firmada del proof (TTL 900 s) |
 | POST | `/camporee-orders/:orderId/proof` | `camporee-orders:upload-proof` | Subir comprobante (JPG/PNG/WebP/PDF ≤10 MB, bucket `EVIDENCE_FILES`) |
 | POST | `/camporee-orders/:orderId/cancel` | `camporee-orders:create` **o** `:review` | Cancelar pedido |
 | POST | `/camporee-orders/:orderId/approve` | `camporee-orders:review` | Aprobar proof (maker-checker) |
-| POST | `/camporee-orders/:orderId/reject` | `camporee-orders:review` | Rechazar proof (motivo obligatorio) |
-| POST | `/camporee-orders/:orderId/authorize-without-proof` | `camporee-orders:authorize-without-proof` | Excepción LF; motivo obligatorio |
+| POST | `/camporee-orders/:orderId/reject` | `camporee-orders:review` | Rechazar proof (motivo obligatorio, 5–500 caracteres; pendiente de merge (backend, admin)) |
+| POST | `/camporee-orders/:orderId/authorize-without-proof` | `camporee-orders:authorize-without-proof` | Excepción LF; motivo obligatorio (5–500 caracteres; pendiente de merge (backend, admin)) |
 | POST | `/camporee-orders/:orderId/deliver` | `camporee-orders:deliver` | Entrega LF → sección (`PAID` → `DELIVERED`) |
 | POST | `/camporee-orders/:orderId/lines/:lineId/deliver-to-member` | `camporee-orders:distribute` | Director marca línea entregada al miembro |
 
 Admin visualiza el progreso de distribución; **no** impersona al director para `deliver-to-member`. Esa mutación vive en la app.
+
+**Bandeja, campos de display y motivos (Pendiente de merge (PRs sacdia-backend #719, sacdia-admin #338 y sacdia-app #328))**:
+
+- `GET /camporee-orders/review-queue` (permiso `camporee-orders:review`, sin cambio) acepta `view` opcional: `review` (default, `PROOF_SUBMITTED`), `deliver` (`PAID`), `awaiting_payment` (`ISSUED`), `rejected` (`PROOF_REJECTED`), `closed` (`DELIVERED`, `CANCELLED`, `EXPIRED`). Responde `{ status, data, counts }`; `counts` trae las claves `review`, `deliver`, `awaiting_payment`, `rejected` y `closed` sobre todo el alcance del revisor e ignora `view`.
+- `GET /camporee-orders`, `GET /camporee-orders/:orderId` y la bandeja añaden campos de display resueltos en la misma consulta: `club_name`, `section_name` (nombre del tipo de club), `camporee_name` (camporee local; si no, el de unión), `issued_by_name`, y `rejection_reason`, `rejected_at`, `rejected_by_name` (del último comprobante cuando está `REJECTED`; `null` en otro caso y de nuevo `null` tras una re-subida).
+- `reason` de `reject` y de `authorize-without-proof` se recorta y debe tener de 5 a 500 caracteres (400 de validación en otro caso). El motivo de `cancel` sigue siendo opcional.
+- **Admin**: la bandeja `/dashboard/campamentos/pedidos/bandeja` muestra la cola con chips de vista (Por revisar, Por entregar, Rechazados, Esperando pago, Cerrados) y una hoja lateral; parámetros de URL `?view=`, `?q=` y `?orderId=`. Los nombres vienen de la API, sin consultas adicionales. Quien no tiene el permiso de lectura de pedidos carga la cola de revisión una sola vez por vista.
 
 ### Read model transversal
 
