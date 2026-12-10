@@ -1,12 +1,13 @@
 // ============================================================================
 // ESPEJO DOCUMENTAL de sacdia-backend/prisma/schema.prisma
-// Copiado de la rama development (commit f3e7dfa7) el 2026-11-13. 267 modelos y
-// 83 enums. NO editar aquí: la fuente de verdad es el schema del backend. Para
+// Copiado de la rama development (commit 19a5efed) el 2026-12-10, con los cambios
+// de la Fase 2 de finanzas y órdenes de pago, Pendiente de merge (sacdia-backend #723, sacdia-app #329, sacdia-admin #342):
+// modelo finance_post_closing_changes y columnas proof_submitted_at y rejected_at
+// de field_payment_orders. 268 modelos y 83 enums (267 sin la Fase 2).
+// NO editar aquí: la fuente de verdad es el schema del backend. Para
 // resincronizar, volver a copiar el archivo completo y actualizar esta cabecera.
-// Incluye la Fase 4 de perfiles familiares (backend #654): columnas de liberación
-// en dependent_profiles, los índices únicos parciales de legal_acceptances como
-// comentario y sin el modelo legal_representatives (la tabla se borró de la base
-// con la migración 20261114100000, backend #655, aplicada en las tres ramas de Neon).
+// Sin el modelo legal_representatives (la tabla se borró de la base con la
+// migración 20261114100000, backend #655, aplicada en las tres ramas de Neon).
 // ============================================================================
 
 generator client {
@@ -795,6 +796,7 @@ model club_types {
   resources                  resources[]
   award_categories           award_categories[]
   annual_ranking_configs     annual_ranking_configs[]
+  annual_ranking_progress_snapshots annual_ranking_progress_snapshots[]
   club_annual_rankings       club_annual_rankings[]
   achievements               achievements[]
   ranking_weight_configs     ranking_weight_configs?
@@ -841,6 +843,8 @@ model clubs {
   activity_series            activity_series[]
   club_year_transitions      club_year_transitions[]
   guardianships_custodian    guardianships[]              @relation("guardianships_custodian")
+  annual_ranking_progress_snapshots annual_ranking_progress_snapshots[]
+  finance_post_closing_changes finance_post_closing_changes[]
 
   @@index([local_field_id], map: "idx_clubs_local_field_id")
   @@index([church_id], map: "idx_clubs_church_id")
@@ -895,6 +899,7 @@ model club_sections {
   guardianship_link_codes     guardianship_link_codes[]
   camporee_score_judge_assignments camporee_event_judge_assignments[]
   camporee_score_submissions       camporee_event_score_submissions[]
+  annual_ranking_progress_snapshots annual_ranking_progress_snapshots[]
   camporee_score_section_results   camporee_event_section_results[]
   camporee_schedule_block_assignments camporee_event_schedule_block_assignments[]
   insurance_purchases                 insurance_purchases[]       @relation("insurance_purchase_purchasing_section")
@@ -905,6 +910,8 @@ model club_sections {
   camporee_orders                      camporee_orders[]
   camporee_supply_plans                camporee_supply_plans[]
   camporee_supply_payment_docs         camporee_supply_payment_docs[]
+  quarterly_reports                    quarterly_reports[]
+  annual_reports                       annual_reports[]
   @@unique([main_club_id, club_type_id])
   @@index([club_type_id, active], map: "idx_club_sections_club_type_active")
   @@index([main_club_id, active], map: "idx_club_sections_club_active")
@@ -1217,6 +1224,7 @@ model ecclesiastical_years {
   class_sections_available_from  class_sections[]            @relation("class_sections_available_from_year")
   class_sections_available_until class_sections[]            @relation("class_sections_available_until_year")
   enrollments_relation        enrollments[]
+  enrollments_duration_start  enrollments[]                @relation("enrollment_duration_start_year")
   folders                     folders[]
   investiture_configs         investiture_config[]
   local_camporees_relation    local_camporees[]             @relation("local_camporees_ecclesiastical_yearToecclesiastical_year")
@@ -1224,6 +1232,7 @@ model ecclesiastical_years {
   club_enrollments            club_enrollments[]
   folder_templates            folder_templates[]
   club_annual_rankings        club_annual_rankings[]
+  annual_ranking_progress_snapshots annual_ranking_progress_snapshots[]
   annual_ranking_configs      annual_ranking_configs[]
   user_achievements           user_achievements[]
   annual_reports              annual_reports[]
@@ -1247,6 +1256,10 @@ model enrollments {
   user_id                  String                           @db.Uuid
   class_id                 Int
   ecclesiastical_year_id   Int
+  // Multi-year classes (Guía Mayor family): the open enrollment is carried into
+  // each new year (ecclesiastical_year_id moves forward, same row, same progress).
+  // This is the year the class started counting; NULL = ecclesiastical_year_id.
+  duration_start_year_id   Int?
   enrollment_date          DateTime                         @default(now()) @db.Timestamptz(6)
   investiture_status       investiture_status_enum          @default(IN_PROGRESS)
   submitted_for_validation Boolean                          @default(false)
@@ -1270,6 +1283,7 @@ model enrollments {
   enrollment_rankings      EnrollmentRanking[]
   classes                  classes                          @relation(fields: [class_id], references: [class_id], onDelete: NoAction, onUpdate: NoAction)
   ecclesiastical_year      ecclesiastical_years             @relation(fields: [ecclesiastical_year_id], references: [year_id], onDelete: NoAction, onUpdate: NoAction)
+  duration_start_year      ecclesiastical_years?            @relation("enrollment_duration_start_year", fields: [duration_start_year_id], references: [year_id], onDelete: NoAction, onUpdate: NoAction)
   users                    users                            @relation(fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
   validator                users?                           @relation("enrollment_validator", fields: [validated_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
   investiture_history      investiture_validation_history[]
@@ -1321,6 +1335,7 @@ model finances {
   modified_by         users?                   @relation("finances_modified_by", fields: [modified_by_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
   finances_categories finances_categories      @relation(fields: [finance_category_id], references: [finance_category_id], onDelete: NoAction, onUpdate: NoAction)
   evidence_files      finance_evidence_files[]
+  post_closing_changes finance_post_closing_changes[]
 
   @@index([club_section_id], map: "idx_finances_club_section_id")
   @@index([club_section_id, year, month, active])
@@ -1329,6 +1344,35 @@ model finances {
   @@index([modified_by_id], map: "idx_finances_modified_by_id")
   @@index([finance_date], map: "idx_finances_finance_date")
   // GIN trigram on description: migration 20260818190000 (Prisma cannot express gin_trgm_ops).
+}
+
+// Insert-only history of creates, corrections and deletes made while the month
+// was closed. The CHECK constraints (action, note length, month range) and the
+// partial index idx_finance_post_closing_changes_club_deletes
+// (club_id, finance_id) WHERE action = 'delete' live only in migration
+// 20261210120000 (Prisma cannot express them).
+model finance_post_closing_changes {
+  finance_post_closing_change_id BigInt   @id @default(autoincrement())
+  finance_id                     Int
+  club_id                        Int
+  club_section_id                Int?
+  action                         String   @db.VarChar(16)
+  from_year                      Int
+  from_month                     Int
+  to_year                        Int
+  to_month                       Int
+  closed_periods                 Json     @default("[]")
+  note                           String   @db.VarChar(500)
+  changes                        Json     @default("{}")
+  actor_user_id                  String   @db.Uuid
+  created_at                     DateTime @default(now()) @db.Timestamptz(6)
+
+  finance finances @relation(fields: [finance_id], references: [finance_id], onDelete: NoAction, onUpdate: NoAction)
+  club    clubs    @relation(fields: [club_id], references: [club_id], onDelete: NoAction, onUpdate: NoAction)
+  actor   users    @relation("finance_post_closing_changes_actor", fields: [actor_user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([finance_id, created_at(sort: Desc)], map: "idx_finance_post_closing_changes_finance")
+  @@index([club_id, created_at(sort: Desc)], map: "idx_finance_post_closing_changes_club")
 }
 
 model finance_evidence_files {
@@ -1875,6 +1919,7 @@ model local_fields {
   institutional_name_versions     institutional_name_versions[]     @relation("institutional_name_versions_local_field")
   institutional_reorganization_participants institutional_reorganization_participants[] @relation("institutional_reorg_participants_local_field")
   annual_ranking_configs          annual_ranking_configs[]
+  annual_ranking_progress_snapshots annual_ranking_progress_snapshots[]
   union_camporee_local_fields     union_camporee_local_fields[]
   users                           users[]
   director_succession_plans       director_succession_plans[]
@@ -2573,7 +2618,6 @@ model users {
   activities                           activities[]
   activity_series                      activity_series[]
   attending_members_camporees          camporee_members[]
-  certification_module_progress          certification_module_progress[]
   certification_section_progress         certification_section_progress[]
   certification_section_progress_reviews certification_section_progress[]       @relation("certification_section_progress_reviewer")
   certification_versions_published       certification_versions[]               @relation("certification_versions_published_by")
@@ -2609,6 +2653,7 @@ model users {
   evidence_files_uploaded              evidence_files[]
   finances                             finances[]
   finances_modified                    finances[]                            @relation("finances_modified_by")
+  finance_post_closing_changes         finance_post_closing_changes[]        @relation("finance_post_closing_changes_actor")
   finance_evidence_uploaded            finance_evidence_files[]              @relation("finance_evidence_uploaded_by")
   assignments_folders                  folder_assignments[]
   evidence_files_submitted             folders_section_records[]             @relation("evidence_files_submitted_by")
@@ -2986,7 +3031,6 @@ model certifications {
   modified_at                    DateTime                         @default(now()) @updatedAt @db.Timestamptz(6)
   duration_hours                 Int?
   certification_versions         certification_versions[]
-  certification_module_progress  certification_module_progress[]
   certification_modules          certification_modules[]
   certification_section_progress certification_section_progress[]
   users_certifications           users_certifications[]
@@ -3126,23 +3170,6 @@ model users_certifications {
   @@index([user_id, completion_status], map: "idx_users_certifications_completion")
   @@index([status], map: "idx_users_certifications_status")
   @@index([certification_version_id], map: "idx_users_certifications_version")
-}
-
-model certification_module_progress {
-  progress_id      Int            @id @default(autoincrement())
-  user_id          String         @db.Uuid
-  certification_id Int
-  module_id        Int
-  score            Float
-  active           Boolean        @default(true)
-  created_at       DateTime       @default(now()) @db.Timestamptz(6)
-  modified_at      DateTime       @default(now()) @updatedAt @db.Timestamptz(6)
-  completed        Boolean        @default(false)
-  completion_date  DateTime?      @db.Timestamptz(6)
-  certifications   certifications @relation(fields: [certification_id], references: [certification_id], onDelete: NoAction, onUpdate: NoAction)
-  users            users          @relation(fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@unique([user_id, certification_id, module_id])
 }
 
 model certification_section_progress {
@@ -4188,6 +4215,7 @@ model club_enrollments {
   annual_folder        annual_folders?
   monthly_reports      monthly_reports[]
   club_annual_rankings club_annual_rankings[]
+  annual_ranking_progress_snapshot annual_ranking_progress_snapshots?
 
   @@unique([club_section_id, ecclesiastical_year_id])
   @@index([club_section_id], map: "idx_club_enrollments_club_section")
@@ -4493,6 +4521,7 @@ model annual_ranking_configs {
   club_type           club_types                         @relation(fields: [club_type_id], references: [club_type_id], onDelete: Restrict, onUpdate: NoAction)
   axes                annual_ranking_axis_configs[]
   components          annual_ranking_component_configs[]
+  progress_snapshots  annual_ranking_progress_snapshots[]
 
   // Scope uniqueness and exactly-one scope are enforced in SQL because Prisma
   // cannot model partial unique indexes.
@@ -4545,6 +4574,32 @@ model annual_ranking_component_configs {
   @@index([active, sort_order], map: "idx_annual_ranking_component_configs_active_order")
   @@index([annual_ranking_axis_config_id], map: "idx_annual_ranking_component_configs_axis_id")
   @@map("annual_ranking_component_configs")
+}
+
+// Nightly snapshot of each club section's live annual-progress points, used by
+// territory supervision views. Derived data: refreshed by the rankings job.
+model annual_ranking_progress_snapshots {
+  club_enrollment_id       String   @id @db.Uuid
+  ecclesiastical_year_id   Int
+  club_section_id          Int
+  club_id                  Int
+  club_type_id             Int
+  local_field_id           Int
+  annual_ranking_config_id String?  @db.Uuid
+  current_points           Int
+  max_points               Int
+  calculated_at            DateTime @default(now()) @db.Timestamptz(6)
+
+  club_enrollment       club_enrollments        @relation(fields: [club_enrollment_id], references: [club_enrollment_id], onDelete: Cascade, onUpdate: NoAction)
+  ecclesiastical_year   ecclesiastical_years    @relation(fields: [ecclesiastical_year_id], references: [year_id], onDelete: Cascade, onUpdate: NoAction)
+  club_section          club_sections           @relation(fields: [club_section_id], references: [club_section_id], onDelete: Cascade, onUpdate: NoAction)
+  club                  clubs                   @relation(fields: [club_id], references: [club_id], onDelete: Cascade, onUpdate: NoAction)
+  club_type             club_types              @relation(fields: [club_type_id], references: [club_type_id], onDelete: Cascade, onUpdate: NoAction)
+  local_field           local_fields            @relation(fields: [local_field_id], references: [local_field_id], onDelete: Cascade, onUpdate: NoAction)
+  annual_ranking_config annual_ranking_configs? @relation(fields: [annual_ranking_config_id], references: [annual_ranking_config_id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([ecclesiastical_year_id, local_field_id], map: "idx_annual_ranking_progress_snapshots_year_local_field")
+  @@map("annual_ranking_progress_snapshots")
 }
 
 model club_annual_rankings {
@@ -4924,7 +4979,9 @@ model cron_alerts_log {
 
 model quarterly_reports {
   quarterly_report_id Int       @id @default(autoincrement())
+  // Derived from club_sections.main_club_id when the row is created.
   club_id             Int
+  club_section_id     Int
   year                Int
   quarter             Int
   status              String    @default("draft")
@@ -4937,17 +4994,21 @@ model quarterly_reports {
   created_at          DateTime  @default(now()) @db.Timestamptz(6)
   modified_at         DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
 
-  club              clubs  @relation(fields: [club_id], references: [club_id], onDelete: NoAction, onUpdate: NoAction)
-  finalized_by_user users? @relation("quarterly_report_finalizer", fields: [finalized_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+  club              clubs         @relation(fields: [club_id], references: [club_id], onDelete: NoAction, onUpdate: NoAction)
+  club_section      club_sections @relation(fields: [club_section_id], references: [club_section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_quarterly_reports_club_section")
+  finalized_by_user users?        @relation("quarterly_report_finalizer", fields: [finalized_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@unique([club_id, year, quarter])
+  @@unique([club_section_id, year, quarter])
+  @@index([club_id, year, quarter], map: "idx_quarterly_reports_club_period")
   @@index([year, quarter], map: "idx_quarterly_reports_year_quarter")
   @@index([status], map: "idx_quarterly_reports_status")
 }
 
 model annual_reports {
   annual_report_id       Int       @id @default(autoincrement())
+  // Derived from club_sections.main_club_id when the row is created.
   club_id                Int
+  club_section_id        Int
   ecclesiastical_year_id Int
   status                 String    @default("draft")
   auto_generated_at      DateTime? @db.Timestamptz(6)
@@ -4960,10 +5021,12 @@ model annual_reports {
   modified_at            DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
 
   club                clubs                @relation(fields: [club_id], references: [club_id], onDelete: NoAction, onUpdate: NoAction)
+  club_section        club_sections        @relation(fields: [club_section_id], references: [club_section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_annual_reports_club_section")
   ecclesiastical_year ecclesiastical_years @relation(fields: [ecclesiastical_year_id], references: [year_id], onDelete: NoAction, onUpdate: NoAction)
   finalized_by_user   users?               @relation("annual_report_finalizer", fields: [finalized_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@unique([club_id, ecclesiastical_year_id])
+  @@unique([club_section_id, ecclesiastical_year_id])
+  @@index([club_id, ecclesiastical_year_id], map: "idx_annual_reports_club_year")
   @@index([status], map: "idx_annual_reports_status")
 }
 
@@ -6134,6 +6197,8 @@ model field_payment_orders {
   issued_by_id              String                           @db.Uuid
   approved_by_id            String?                          @db.Uuid
   approved_at               DateTime?                        @db.Timestamptz(6)
+  proof_submitted_at        DateTime?                        @db.Timestamptz(6)
+  rejected_at               DateTime?                        @db.Timestamptz(6)
   cancelled_by_id           String?                          @db.Uuid
   cancelled_at              DateTime?                        @db.Timestamptz(6)
   expired_at                DateTime?                        @db.Timestamptz(6)
@@ -6148,6 +6213,10 @@ model field_payment_orders {
   @@unique([issued_by_id, idempotency_key], map: "uq_field_payment_orders_idempotency")
   @@index([local_field_id, status], map: "idx_field_payment_orders_lf_status")
   @@index([club_section_id, status], map: "idx_field_payment_orders_section_status")
+  @@index([club_id, status], map: "idx_field_payment_orders_club_status")
+  // Partial index idx_field_payment_orders_status_expires (status, expires_at)
+  // WHERE status IN ('ISSUED', 'PROOF_REJECTED') lives only in migration
+  // 20261210122000 (Prisma cannot express the WHERE).
   @@index([union_camporee_id], map: "idx_field_payment_orders_union_camporee")
 }
 
@@ -6670,7 +6739,7 @@ model dependent_profiles {
   release_accepted_at     DateTime? @db.Timestamptz(6)
   release_completed_at    DateTime? @db.Timestamptz(6)
   release_reminder_level  Int       @default(0) @db.SmallInt
-  // 'majority_release' for a release freeze (never auto-purged, ruling R6); legacy freezes keep NULL.
+  // 'majority_release' (release freeze, ruling R6) or 'pending_guardian' (teen frozen at day 90 without a verified guardian, migration 20261114120000): both never auto-purged, no purge_after. Legacy freezes (custody minors) keep NULL.
   frozen_reason           String?   @db.VarChar(24)
 
   user       users @relation("dependent_profile_user", fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "dependent_profiles_user_id_fkey")

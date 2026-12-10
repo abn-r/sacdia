@@ -423,7 +423,7 @@ El dominio separa **emisión** (directiva de club), **revisión** (liderazgo del
 
 | Permiso | Scope | Uso runtime | Roles seed |
 | --- | --- | --- | --- |
-| `field-payment-orders:read` | secciones activas del actor; LF completo para revisores | Listar/leer órdenes, PDF, comprobante, contexto | Directiva de club (CLUB) + liderazgo LF + admin (GLOBAL) |
+| `field-payment-orders:read` | secciones activas del actor; LF completo para revisores; Pendiente de merge (sacdia-backend #723, sacdia-app #329, sacdia-admin #342): unión y división leen las órdenes de su territorio por `GET /payment-orders/queue`, sin revisarlas | Listar/leer órdenes, PDF, comprobante, contexto | Directiva de club (CLUB) + liderazgo LF + admin (GLOBAL); Pendiente de merge (sacdia-backend #723, sacdia-app #329, sacdia-admin #342): `director-union`, `assistant-union`, `director-dia`, `assistant-dia` (GLOBAL, migración `20261210121000`) |
 | `field-payment-orders:create` | sección activa | Emitir órdenes de seguro/camporee, solicitar reasignaciones | secretary, treasurer, secretary-treasurer, director (CLUB) |
 | `field-payment-orders:upload-proof` | sección activa | Subir comprobante de pago | Directiva de club |
 | `field-payment-orders:cancel` | sección activa | Cancelar orden ISSUED/PROOF_REJECTED | Directiva de club |
