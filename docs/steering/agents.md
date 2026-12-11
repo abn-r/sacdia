@@ -36,7 +36,8 @@
 
 ### Trabajo sin integrar
 
-- Lo que vive en una rama o PR sin merge no es estado actual. Si se documenta, se marca "Pendiente de merge (PR #N de <repo>)".
+- La documentación de un cambio que se integra en la misma ronda se escribe desde el inicio como ya integrada, citando sus PR: «en `development` (sacdia-backend #N, sacdia-admin #M)». El PR de documentación se integra al final, después de los de código. No se abre un segundo PR de documentación solo para cambiar el estado.
+- "Pendiente de merge (PR #N de <repo>)" queda para el trabajo que se estaciona en una rama sin fecha de integración. Eso no es estado actual.
 
 ---
 
@@ -122,5 +123,5 @@ No usar como fuente de estado actual: `docs/history/**`, planes ya cerrados, blo
 
 - [ ] Tests y verificaciones relevantes ejecutados.
 - [ ] Documentación actualizada (api, database, features, canon, steering según corresponda).
-- [ ] Trabajo sin integrar marcado como "Pendiente de merge".
+- [ ] Documentación del cambio escrita como integrada y con sus PR citados; solo el trabajo estacionado va marcado "Pendiente de merge".
 - [ ] Sin secretos ni datos personales en el diff.

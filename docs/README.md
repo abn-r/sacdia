@@ -115,7 +115,7 @@ Convención para pendientes:
 
 - No crear estados nuevos como "pending", "future" o "planned".
 - En un documento `ACTIVE`, marcar el texto puntual como `Pendiente`, `Planificado`, `Recomendado` o `Por verificar`.
-- Si lo descrito vive en una rama sin integrar, añadir "Pendiente de merge (PR #N de <repo>)".
+- Si el cambio se integra en la misma ronda, escribirlo como ya integrado y citar sus PR («en `development` (<repo> #N)»). Solo el trabajo estacionado en una rama lleva "Pendiente de merge (PR #N de <repo>)".
 - En los planes, la cabecera indica qué está hecho, qué falta y en qué rama vive el trabajo.
 
 ---

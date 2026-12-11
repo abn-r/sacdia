@@ -15,7 +15,8 @@
 - La realidad efectiva del sistema es el código de la rama `development` de `sacdia-backend`, `sacdia-admin` y `sacdia-app`.
 - La documentación describe ese código. Si un documento contradice el código, el documento está desactualizado y se corrige en el mismo trabajo.
 - Excepción: si el código contradice la **intención de dominio** fijada en `docs/canon/dominio-sacdia.md`, se trata como bug o decisión pendiente y se escala; no se reescribe el dominio para cuadrar con el código.
-- El trabajo que vive en ramas sin integrar (por ejemplo, un PR abierto sin merge) no es estado actual. Su documentación puede existir, pero debe marcarse "Pendiente de merge".
+- El trabajo que se estaciona en una rama sin fecha de integración no es estado actual. Su documentación puede existir, pero debe marcarse "Pendiente de merge".
+- La documentación de un cambio que se integra en la misma ronda se escribe como ya integrada y cita sus PR; su PR se integra al final, después de los de código (detalle en `docs/steering/agents.md`).
 
 ---
 
@@ -83,7 +84,7 @@ De mayor a menor autoridad:
 
 - todo `docs/history/**` y cualquier documento marcado `HISTORICAL` o `DEPRECATED`;
 - planes, roadmaps, handoffs, reviews y bitácoras de sesión cuando pretendan describir el contrato vigente;
-- documentación de trabajo en ramas sin integrar (debe marcarse "Pendiente de merge");
+- documentación de trabajo estacionado en ramas sin fecha de integración (debe marcarse "Pendiente de merge");
 - bloques `<claude-mem-context>` en archivos `CLAUDE.md`.
 
 ---
