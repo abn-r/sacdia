@@ -137,6 +137,8 @@ Una actividad registrada no demuestra que se realizó ni representa asistencia.
 
 Las colas de asignaciones y traslados no se limitan por año; usan el scope territorial actual. Las colas de clases, especialidades y carpetas aplican las relaciones temporales descritas arriba. La calidad agregada de `queues` es `current_affiliation`.
 
+En `development` (sacdia-admin #344): Inicio V2 ya no lee `summary.queues` ni `children[].queues`; el campo sigue en la API. Cada hijo solo trae las cinco colas territoriales de las 14 bandejas, y esa cifra no coincidiría con la de «Por atender» del Inicio de ese mismo territorio. Los conteos por hijo quedan como seguimiento (ver `docs/audit/DECISIONS-PENDING.md`).
+
 ## Calidad de datos
 
 `data_quality` usa cuatro estados:
@@ -172,19 +174,22 @@ Las notas de calidad forman parte del contrato y deben mostrarse o quedar dispon
 
 ## Consumo previsto en `sacdia-admin`
 
-El home `/dashboard` consume únicamente este agregado. No calcula métricas de negocio en cliente y no hace fan-out.
+El home `/dashboard` consume este agregado y, en `development` (sacdia-admin #344), también `GET /review-queues/counts?include=oldest` (bandejas por atender) y, en el recuadro de Progreso anual, `GET /annual-rankings/territory-summary`. No calcula métricas de negocio en cliente y no hace fan-out por hijo.
 
 La vista es una bandeja operativa, no un briefing analítico:
 
 1. la misma pantalla sirve para global, División, Unión y Campo local;
-2. **Para atender** lista solo colas con pendientes > 0 y enlaza a destinos reales del panel (`/dashboard/requests/*`, `/dashboard/clubs/validations`, `/dashboard/annual-folders/evaluate`);
+2. **Para atender** lista solo colas con pendientes > 0 y enlaza a destinos reales del panel (`/dashboard/requests/*`, `/dashboard/clubs/validations`, `/dashboard/annual-folders/evaluate`). En `development` (sacdia-admin #344): sus cifras salen de `GET /review-queues/counts?include=oldest`, no de `summary.queues`: una fila por bandeja del sidebar que el actor puede abrir (11 filas para las 14 claves de conteo), en cuatro grupos (solicitudes, validaciones, certificados, carpetas), con la edad del pendiente más antiguo; «Atrasado» sale de `QUEUE_SLA_DAYS` (`src/lib/review-queues/timing.ts` del admin: traslados y asignaciones 14 días; especialidades, evidencias e investiduras 7) y las bandejas sin plazo solo muestran la edad. Orden: atrasadas primero, luego la de más espera, luego la mayor. Una bandeja con conteo y sin fecha (`oldest` `null`) va sin edad, después de las que sí la tienen;
 3. los KPI y módulos enlazan a clubes, usuarios, reportes, inscripciones, actividades y campamentos cuando el actor tiene acceso;
-4. la jerarquía se navega con `children` (tabla territorial; clubes abren ficha);
+4. la jerarquía se navega con `children` (tabla territorial; clubes abren ficha). En `development` (sacdia-admin #344): cada actor ve dos campos arriba y una tabla debajo; cualquier territorio sobre el campo local, o cualquier baja de nivel, supervisa (primero el campo del territorio, luego «Por atender»), y un campo local o un coordinador en su propio alcance despachan («Por atender» primero). La tabla de territorios ordena primero a los hijos con brecha (informes del mes bajo 85 % de cobertura, o más de 10 % de clubes sin operar) y la de clubes, primero los que deben informes y luego los que no operan; ninguna tiene columna de pendientes por hijo;
 5. el año y el mes los resuelve el backend; no hay selector histórico;
 6. se distinguen `0`, `null`, `not_applicable`, error HTTP y dato cacheado;
 7. un error HTTP no se convierte en un dashboard lleno de ceros;
 8. las etiquetas distinguen club operativo, persona institucional, cuenta de plataforma, actividad registrada y la atribución de especialidades;
 9. las notas de `data_quality` quedan plegadas; no ocupan el primer pantallazo.
+10. En `development` (sacdia-admin #344): el **pastor** (solo rol de pastor) también tiene Inicio, `/dashboard`, sin pasar por el redirect de antes a investiduras: el endpoint de este dashboard lo sigue rechazando, así que su Inicio lista solo sus tres bandejas con `GET /review-queues/counts?include=oldest` y un enlace «Mis clubes» a `/dashboard/clubs`, sin tabla ni campo de territorio. El ítem «Inicio» entra en su sidebar.
+11. En `development` (sacdia-admin #344): un recuadro «Progreso anual {año}» (visible si el actor puede ver la pantalla `annual-folders-rankings` y el alcance es un territorio; no para el conjunto de secciones de un coordinador) cuenta, del primer tipo de club del catálogo y siempre con `club_type_id`, las secciones con reconocimiento sobre las del territorio y las que no tienen carpeta evaluada, con un enlace a «Progreso anual». Falla por separado: sin catálogos no se dibuja, y sin resumen muestra su propio mensaje. Un `super-admin` mirando una división lee su fila de `scope=all`.
+12. En `development` (sacdia-admin #344): el grupo «Operación» (pagos, pedidos de camporee, materiales, seguros, informes vencidos) queda fuera de Inicio: no hay conteo por rol (ver `docs/audit/DECISIONS-PENDING.md`). La ruta `/dashboard/v2` y la capability `v2` de la pantalla `home` se eliminaron; el bloque «Personas y formación» queda colapsado al final.
 
 Las rutas de destino no conservan el scope analítico División/Unión. Son navegación general al módulo.
 

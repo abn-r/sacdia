@@ -153,6 +153,7 @@ Avance anual de los clubes por territorio: División → unión → campo local 
   - `progress_calculated_at`: la fecha de cálculo más antigua entre las filas de ese hijo; `null` si no tiene ninguna.
   - Los datos salen de `annual_ranking_progress_snapshots`, que guarda los puntos de cada inscripción, no su nivel. El conteo compara esos puntos con las bandas vigentes de `ranking_tiers`, así que un cambio de bandas en el panel se refleja sin esperar al siguiente cálculo.
   - La tabla la refresca el job `rankings.recalculate` después del paso de clubes (cron nocturno 02:00 UTC y disparo manual), por lo que el conteo puede ir hasta un día atrás. La medalla de cada club dentro del campo local se sigue calculando al momento.
+- **Contrato ampliado para el panel admin** (en `development` (sacdia-backend #725); Inicio y «Progreso anual» V2): `GET /annual-rankings/territory-summary` suma query opcional `local_field_id`, `club_type_id` y `scope=all` (solo `super-admin`); cada fila suma `fields_count`, `configured_fields_count`, `sections_count`, `evaluated_count`, `without_evaluated_folder_count`, `by_tier` y `level` (más `children` con `scope=all`), y la respuesta suma `parent` con las mismas métricas y `close_to_next`. `GET /annual-rankings` suma `without_evaluated_folder`. Todo aditivo: la app sigue leyendo `data` como lista, no envía los parámetros nuevos y no cambia. La ruta sigue sin `division_id`: no existe bind de división y la lista de excepciones del inventario de tenant binding está congelada, así que un actor de división recibe su división sin parámetros y el `super-admin` baja a una división con `scope=all`. `scope=all` o `local_field_id` combinados con otro id de territorio dan 400 `ANNUAL_RANKING_SCOPE_INVALID`. Contrato completo en [ENDPOINTS-LIVE-REFERENCE.md](../api/ENDPOINTS-LIVE-REFERENCE.md).
 
 ### 9. Camporees de unión: pedidos e insumos
 
@@ -203,7 +204,7 @@ Resumen de lo que hace el código por endpoint para un actor de Unión o Divisi�
 | `GET /clubs` | lista recortada; un distrito o campo ajeno: 403 `GUARD_PERMISSION_DENIED` | 403 `ADMIN_USER_SCOPE_MISSING` |
 | `GET /clubs/:clubId`, `/overview` | 403 `GUARD_CLUB_SCOPE_REQUIRED` | |
 | `GET /annual-rankings` | `local_field_id` ajeno o inexistente: 403 `GUARD_PERMISSION_DENIED` | 403 `GUARD_PERMISSION_DENIED` |
-| `GET /annual-rankings/territory-summary` (backend #685) | `union_id` ajeno o inexistente: 403 `GUARD_PERMISSION_DENIED` (no hay `division_id`: la división siempre es la del actor) | 403 `ADMIN_USER_SCOPE_MISSING` |
+| `GET /annual-rankings/territory-summary` (backend #685) | `union_id` ajeno o inexistente: 403 `GUARD_PERMISSION_DENIED` (no hay `division_id`: la división siempre es la del actor). En `development` (sacdia-backend #725): `local_field_id` ajeno o inexistente, y `scope=all` de cualquiera que no sea `super-admin`: 403 `GUARD_PERMISSION_DENIED`; `scope=all` o `local_field_id` combinados con otro id de territorio: 400 `ANNUAL_RANKING_SCOPE_INVALID` | 403 `ADMIN_USER_SCOPE_MISSING` |
 | lecturas de `section-rankings` | lista y detalle recortados; una sección ajena se deniega | lista vacía (no 403) |
 | informes mensuales, trimestrales y anuales | ver «Comportamiento nuevo del backend» | 403 `ADMIN_USER_SCOPE_MISSING` |
 
@@ -266,6 +267,7 @@ Integrado el 2026-11-26 (app #289; el nombre del territorio y el resumen territo
 | App: rutas y navegación | `sacdia-app/test/core/config/supervision_route_access_test.dart`, `router_supervision_access_test.dart`, `router_coordination_tab_test.dart` |
 | App: feature | `sacdia-app/test/features/supervision/` (datos, providers y vistas) |
 | Resumen territorial y nombre del territorio (backend #685) | `src/rankings/annual-ranking-progress/annual-ranking-territory-summary.service.spec.ts`, `annual-rankings.controller.spec.ts`; `capabilities.spec.ts`, `auth-me-additive.territory-coverage.spec.ts` y `src/auth/auth.service.spec.ts` para `name` |
+| Contrato ampliado del resumen territorial (en `development`, sacdia-backend #725) | `src/rankings/annual-ranking-progress/annual-ranking-territory-summary.service.spec.ts`, `annual-rankings.controller.spec.ts` y `annual-rankings.service.spec.ts` |
 | Conteo «con Oro o más» (backend #686, app #290) | `src/rankings/annual-ranking-progress/services/annual-ranking-progress-snapshot.service.spec.ts` y `annual-ranking-territory-summary.service.spec.ts`; en la app, `test/features/supervision/data/supervision_annual_progress_remote_data_source_test.dart` y `test/features/supervision/presentation/views/supervision_annual_progress_view_test.dart` |
 | App: rediseño (app #289) | pruebas de widget de cada pantalla tocada; nuevas para la sección de carpeta, las piezas compartidas, la lectura del nombre del territorio y la vuelta a los catálogos del resumen territorial |
 

@@ -2,7 +2,29 @@
 
 Generado: 2026-03-14
 Fuente: Reality Matrix + Canon verification
-**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-11 hay un seguimiento abierto de Actividades (A1), en la sección «Actividades V2: desactivar con solo `activities:update` (2026-12-11)».
+**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-09 hay seguimientos abiertos de seguridad y producto de Progreso anual e Inicio (H2, H5, H6, H7), en la sección «Inicio y Progreso anual V2: seguimientos (2026-12-09)». Desde 2026-12-11 hay un seguimiento abierto de Actividades (A1), en la sección «Actividades V2: desactivar con solo `activities:update` (2026-12-11)».
+
+---
+
+## Inicio y Progreso anual V2: seguimientos (2026-12-09)
+
+**Estado: ABIERTA. En `development` (sacdia-backend #725, sacdia-admin #344).** El cambio cierra H1, H3 y H4 (lista de presupuestos recortada, lectura de unión y división en el desglose del club, recalcular solo para administración) y deja H8 sin efecto porque Inicio ya no lee `summary.queues`. Lo siguiente no entra en este cambio:
+
+| # | Seguimiento | Estado en el código | Qué falta |
+|---|---|---|---|
+| H2 | `GET /annual-folders/rankings/club/:enrollmentId` y `GET /annual-folders/rankings/:enrollmentId/breakdown` (`src/annual-folders/rankings.controller.ts`) | Ni el admin ni la app llaman a esas dos rutas (el admin usa `GET /annual-rankings` y `GET /club-sections/:sectionId/annual-ranking-progress`). El estudio de la matriz señala que no revisan alcance: cualquiera con `rankings:read` leería el desglose de cualquier club | PR propio de seguridad, con tests de alcance |
+| H5 | `PATCH /ranking-tiers/:id` (`@ExactGlobalRoles(admin, assistant-admin)`; `super-admin` pasa siempre) | Los reconocimientos son globales: quien edita lo hace para todo el país, aunque su ancla territorial sea una sola unión, y el controlador no deja evento de auditoría | Decisión de producto: ¿solo `super-admin`? Y registrar la auditoría |
+| H6 | Lectura del leaderboard `GET /annual-rankings` por un rol de club | `assertCanReadLocalField` deja leer la tabla completa del campo a quien tenga ese campo en su asignación activa o su perfil | Revisar los flujos de la app antes de cerrarlo a los roles de club |
+| H7 | `DELETE /annual-ranking-configs/:id` y alta de una configuración de unión | Eliminar un presupuesto no revisa carpetas existentes, y crear uno de unión desactiva sin aviso los de sus campos (`deactivateLocalFieldOverridesUnderUnion`). El diálogo de eliminar del admin dice cuántos campos lo usan, calculado en el cliente | La guarda de carpetas y el aviso al crear una configuración de unión, en el backend |
+
+Otros seguimientos de Inicio y Progreso anual:
+
+- **Grupo «Operación» fuera de Inicio.** Pagos, pedidos de camporee, materiales, seguros e informes vencidos no tienen conteo por rol; Inicio muestra solo las 14 bandejas de `GET /review-queues/counts`. Falta decidir el conteo por rol de ese grupo.
+- **Conteos de bandeja por hijo.** La columna «Por atender» por territorio y por club se quitó: `children[].queues` del dashboard operativo solo trae cinco colas territoriales de las 14 y daría una cifra distinta de la de Inicio. Hace falta un conteo por hijo con la misma regla de `GET /review-queues/counts`. Mientras tanto `summary.queues` sigue en la API sin lector en Inicio; borrarlo queda como seguimiento.
+- **Sin bind de división.** No existe un bind `division` y la lista de excepciones del inventario de tenant binding está congelada, así que `GET /annual-rankings/territory-summary` y `GET /section-rankings` no aceptan `division_id`. El `super-admin` baja a una división con `scope=all`; en «Secciones», con «Todo» o una división, el panel pide bajar a una unión. Un bind de división lo quitaría.
+- **Recalcular sin capability del backend.** `POST /annual-folders/rankings/recalculate` exige `@GlobalRoles(admin, super-admin)` y el backend no publica una capability para esa ruta; el admin replica la compuerta en la capability de pantalla `recalculate` (`roles: ["admin"]`). Si el rol cambia en el backend, hay que cambiar también el catálogo del admin.
+- **Documento del admin.** `sacdia-admin/CLAUDE.md` todavía dice que `/dashboard/v2` solo redirige al dashboard de operaciones; esa ruta y la capability `v2` ya no existen. No se tocó en este cambio.
+- **Lectura de `scope=all`.** `GET /annual-rankings/territory-summary?scope=all` lee todas las fotos del año; es aceptable a la escala actual (una fila por sección inscrita) y, si crece, se pasa a `groupBy` en SQL.
 
 ---
 

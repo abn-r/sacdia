@@ -13,6 +13,12 @@ cd sacdia-backend
 pnpm exec tsx prisma/seeds/test-users.seed.ts
 ```
 
+Para sembrar también la cuenta `super-admin-test@sacdia.com` (opt-in, solo rama de desarrollo):
+
+```bash
+SEED_SUPER_ADMIN=true pnpm exec tsx prisma/seeds/test-users.seed.ts
+```
+
 - Idempotente: se puede volver a ejecutar; refresca el hash de la contraseña y reactiva usuarios y asignaciones.
 - Requiere que los roles existan (`prisma/seed.ts`) y que `role-permissions.seed.sql` se haya aplicado; si un rol no existe, el seed falla.
 - Todos los usuarios, además de su rol propio, reciben el rol global base `user` en `users_roles` (ver «Rol base `user`»).
@@ -32,7 +38,7 @@ El contexto de autorización se guarda en caché 5 minutos (`auth:context:v9:{us
 
 ## Usuarios con rol global
 
-Asignados en `users_roles`. Todos tienen acceso al panel (`access_panel = true`) y pertenecen a la unión `20` (IOMU, Unión Mexicana Interoceánica).
+Asignados en `users_roles`. Todos tienen acceso al panel (`access_panel = true`) y pertenecen a la unión `20` (IOMU, Unión Mexicana Interoceánica), salvo `super-admin-test`, que no tiene unión ni campo local.
 
 | Email | Rol | Alcance |
 |---|---|---|
@@ -42,14 +48,16 @@ Asignados en `users_roles`. Todos tienen acceso al panel (`access_panel = true`)
 | `assistant-union@sacdia.com` | `assistant-union` | Unión `20` |
 | `admin-test@sacdia.com` | `admin` | Ancla en la unión `20` (solo `super-admin` es global) |
 | `assistant-admin-test@sacdia.com` | `assistant-admin` | Ancla en la unión `20`, como `admin-test` |
+| `super-admin-test@sacdia.com` | `super-admin` | Global: sin unión ni campo local. Opt-in: solo se siembra con `SEED_SUPER_ADMIN=true` |
 | `director-dia@sacdia.com` | `director-dia` | División de la unión `20` |
 | `assistant-dia@sacdia.com` | `assistant-dia` | División de la unión `20` |
 | `general-coordinator@sacdia.com` | `general-coordinator` | Campo local `4`; el seed le crea una asignación GENERAL sobre el campo local |
 | `zone-coordinator@sacdia.com` | `zone-coordinator` | Campo local `4`; el seed le crea la zona "Zona Test" con los distritos que tienen clubes activos y una asignación ZONE de Conquistadores |
 | `coordinator@sacdia.com` | `coordinator` | Campo local `4`; sus secciones se asignan en Coordinación |
+| `coordinator-unassigned@sacdia.com` | `coordinator` | Campo local `4`; sin secciones, a propósito. No le asignes secciones en Coordinación |
 | `pastor@sacdia.com` | `pastor` | Campo local `4`; su distrito se asigna en Pastores por distrito |
 
-Un coordinador sin secciones asignadas no ve datos (el backend responde `ADMIN_USER_SCOPE_MISSING`). Un `admin` u otro rol territorial sin unión, campo ni división ve una página de bloqueo en el panel.
+Un coordinador sin secciones asignadas no ve datos (el backend responde `ADMIN_USER_SCOPE_MISSING`). Para probar ese caso usa `coordinator-unassigned@sacdia.com` y no le asignes secciones en Coordinación; si lo haces, deja de servir para esa prueba. Un `admin` u otro rol territorial sin unión, campo ni división ve una página de bloqueo en el panel.
 
 ## Usuarios con rol de club
 
@@ -69,7 +77,8 @@ Si el cupo de un rol ya está ocupado, el seed no se detiene: avisa con `⚠ …
 ## Notas
 
 - Los IDs (`LOCAL_FIELD_ID = 4`, `UNION_ID = 20`, `CLUB_SECTION_ID = 1`, `YEAR_ID = 1`) son constantes del seed y dependen de los datos de la base de desarrollo. La sección de `director-club` es la única que se calcula al ejecutar el seed.
-- El seed no crea usuarios para `super-admin`, `deputy-director`, `secretary-treasurer`, `instructor` ni `member`. Para esos roles, usa los datos de `prisma/seeds/core.ts` (`pnpm prisma:seed:core`, solo rama de desarrollo) o crea la asignación a mano.
+- `super-admin-test@sacdia.com` es opt-in: solo se crea con `SEED_SUPER_ADMIN=true`. Sin la variable, el seed la omite por completo (no crea ni modifica una cuenta existente) y lo avisa en consola. Motivo: la contraseña es compartida y está en el repositorio, así que una cuenta global solo debe existir en la rama de desarrollo.
+- El seed no crea usuarios para `deputy-director`, `secretary-treasurer`, `instructor` ni `member`. Para esos roles, usa los datos de `prisma/seeds/core.ts` (`pnpm prisma:seed:core`, solo rama de desarrollo) o crea la asignación a mano.
 - Los permisos de cada rol vienen de `prisma/seeds/role-permissions.seed.sql`.
 - `assistant-admin` es alias de `admin` en los guards de roles (`global-role-aliases.ts`), pero no en todas las capabilities: `users.manage_in_scope` y `users.update_admin_fields` no se le conceden. `assistant-admin-test@sacdia.com` sirve para comprobar esas diferencias.
 
