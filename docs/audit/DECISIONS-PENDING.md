@@ -2,7 +2,17 @@
 
 Generado: 2026-03-14
 Fuente: Reality Matrix + Canon verification
-**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy.
+**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-11 hay un seguimiento abierto de Actividades (A1), en la sección «Actividades V2: desactivar con solo `activities:update` (2026-12-11)».
+
+---
+
+## Actividades V2: desactivar con solo `activities:update` (2026-12-11)
+
+**Estado: ABIERTA.** El cambio que lo destapó está en `development` (sacdia-backend #724). Hallado al cerrar el acceso de solo lectura de unión y división; no se corrigió en este cambio.
+
+| # | Seguimiento | Estado en el código | Qué falta |
+|---|---|---|---|
+| A1 | `PATCH /activities/:id { active }` (`src/activities/activities.controller.ts`) | Desactiva o reactiva una actividad exigiendo solo `activities:update`, sin `activities:delete`. `DELETE /activities/:id` sí exige `activities:delete`, que `director-union`, `assistant-union`, `director-dia` y `assistant-dia` pierden con este cambio. Quien conserve `activities:update` puede desactivar por el PATCH | Decisión de producto: ¿el PATCH ignora `active` salvo con `activities:delete`, o se acepta que quien edita también desactiva? |
 
 ---
 

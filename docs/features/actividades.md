@@ -2,7 +2,7 @@
 
 **Estado**: IMPLEMENTADO
 
-**Actualizado**: 2026-11-19 (`development`; rediseño del flujo en la app, sacdia-app #274, y lista de asistencia para todas las modalidades, sacdia-backend #666).
+**Actualizado**: 2026-12-11 (Actividades V2 en el backend y en la pantalla del panel, en `development` (sacdia-backend #724 y sacdia-admin #343): cifras de asistencia por sección, lectura para coordinadores y pastores, unión y división en solo lectura). Antes, 2026-11-19 (`development`; rediseño del flujo en la app, sacdia-app #274, y lista de asistencia para todas las modalidades, sacdia-backend #666).
 
 ## Descripcion de dominio
 
@@ -21,14 +21,14 @@ Las series recurrentes materializan de inmediato copias independientes (cada N d
 - **Service**: `src/activities/activities.service.ts`
 - **Guards**: JwtAuthGuard, PermissionsGuard, ClubRolesGuard
 - **Endpoints**:
-  - `GET /api/v1/clubs/:clubId/activities` — Listar actividades del club (query opcional `seriesId`)
+  - `GET /api/v1/clubs/:clubId/activities` — Listar actividades del club (query opcional `seriesId`; en `development` (sacdia-backend #724): `from`, `to`, `sectionId` e `include=section_attendance`, ver «Actividades V2»)
   - `POST /api/v1/clubs/:clubId/activities` — Crear actividad (roles: director, subdirector, secretary, counselor)
   - `POST /api/v1/clubs/:clubId/activity-series/preview` — Vista previa de fechas de una serie
   - `POST /api/v1/clubs/:clubId/activity-series` — Crear serie y materializar N actividades
-  - `GET /api/v1/activity-series/:seriesId` — Receta y conteos de la serie
+  - `GET /api/v1/activity-series/:seriesId` — Receta y conteos de la serie (en `development` (sacdia-backend #724): suma `sessions[]`)
   - `POST /api/v1/activity-series/:seriesId/cancel-future` — Desactivar sesiones de hoy en adelante
   - `POST /api/v1/activity-series/:seriesId/extend` — Alargar `until` y crear fechas que aun no existen
-  - `GET /api/v1/activities/:activityId` — Obtener actividad por ID
+  - `GET /api/v1/activities/:activityId` — Obtener actividad por ID (en `development` (sacdia-backend #724): acepta `include=section_attendance`)
   - `PATCH /api/v1/activities/:activityId` — Actualizar actividad
   - `DELETE /api/v1/activities/:activityId` — Desactivar actividad
   - `POST /api/v1/activities/:activityId/image` — Subir imagen
@@ -39,11 +39,11 @@ Las series recurrentes materializan de inmediato copias independientes (cada N d
   - `GET /api/v1/activities/:activityId/attendance-roster` — Miembros activos de las secciones de la actividad, con `rsvp` y `confirmed`. Sirve para cualquier modalidad desde sacdia-backend #666: la app lo usa para marcar asistencia a mano también en presencial e híbrido. `rsvp` solo trae valor en virtual
 
 ### Admin
-- **UI completa**: Pagina de lista con selector de club, pagina de detalle con panel de asistencia, dialog de creacion/edicion, confirmacion de eliminacion
+- **UI completa**: Pagina de lista con selector de club (rediseñada como una sola pantalla con tres vistas; ver «Pantalla del panel admin»), pagina de detalle con la lista de asistencia, alta y edicion en modal, confirmacion de eliminacion
 - Dialog de alta con interruptor **Repetir esta actividad**, preview de fechas y `POST .../activity-series`. Con repetición activa se oculta la fecha de fin de la sesión; el límite de la serie es `until`
 - El alta elige público: toda la sección, directiva, o clases del tipo de club seleccionado, con el logo de cada clase. Por defecto van todas marcadas. El panel crea una sola sección; la conjunta sigue en la app
 - El listado y el detalle muestran ese público. Si es por clases, el detalle incluye el logo y el nombre. El API agrega `audience_classes` en el listado y en el detalle
-- El detalle no ofrece ver la serie, cancelar sesiones futuras ni agregar más sesiones
+- En `development` (sacdia-admin #343): el detalle y el diálogo de eliminar abren la hoja de la serie (ver sesiones, «Cancelar las futuras» y alargar la serie); antes el detalle no lo ofrecía
 - Cliente API en `src/lib/api/activities.ts`
 
 ### App Movil
@@ -119,6 +119,58 @@ La agenda (`ActivitiesListView`) y el formulario de crear y editar conservan su 
 - `activity_series` — Receta de una serie recurrente (kind `interval` | `weekly`, `until_date`)
 - `activity_series_sections` — Secciones de una serie conjunta, usadas al extender
 
+## Actividades V2 (backend)
+
+**En `development` (sacdia-backend #724).** Todo es aditivo: no hay rutas nuevas, solo parámetros, campos y reglas de acceso. El detalle de las rutas está en [ENDPOINTS-LIVE-REFERENCE.md](../api/ENDPOINTS-LIVE-REFERENCE.md). La pantalla del panel admin se documenta aparte.
+
+**Campos nuevos en toda actividad** (lista, detalle, alta y edición): `club_id` y `club_name` (el club de la sección dueña; la tabla `activities` no tiene `club_id`) y `series` (`activity_series_id`, `kind`, `interval_days`, `weekdays`, `until_date`), o `null` si la actividad no es de una serie.
+
+**Lista del club**:
+- `from` y `to` (`YYYY-MM-DD`, ambas incluidas). Con cualquiera de las dos, el orden pasa a `activity_date`, `activity_time`, `activity_id` ascendente. Una fecha mal formada o `from` mayor que `to` responde 400 `ACTIVITY_DATE_RANGE_INVALID`.
+- `sectionId`: solo actividades en las que participa la sección (dueña o instancia activa).
+- `include=section_attendance` (exige `from` y `to`; sin ellos, 400 `ACTIVITY_SECTION_ATTENDANCE_RANGE_REQUIRED`; otro valor, 400 `ACTIVITY_INCLUDE_INVALID`). Cada actividad suma `section_attendance[{club_section_id, present, expected}]`, una fila por sección participante (la dueña primero). `present` son las personas de la sección que asistieron, contadas con la misma función que los informes trimestrales y anuales (ver [informes-trimestrales-anuales](informes-trimestrales-anuales.md)) sobre los miembros de `[from, to]`; es `null` si nunca se pasó lista. `expected` son los miembros de la sección en la fecha de la actividad a quienes alcanza su audiencia (la misma regla que decide si un miembro ve la actividad); es `null` solo si la actividad no tiene fecha. La respuesta suma además `section_members[{club_section_id, members}]`: personas distintas con asignación vigente hoy en cada sección activa visible para el actor (0 si no hay).
+
+**Detalle**: `GET /activities/:activityId?include=section_attendance` devuelve la misma `section_attendance`, con `present` calculado sobre el trimestre calendario de `activity_date`.
+
+**Roster** (`GET /activities/:activityId/attendance-roster`): cada miembro suma `club_section_id` (la sección de la asignación que gana el desempate), `club_section_ids` (todas sus secciones participantes) y `sections[{club_section_id, role_name, class_name}]` (`class_name` es la clase actual, `null` si no tiene).
+
+**Serie** (`GET /activity-series/:seriesId`): suma `sessions[{activity_id, activity_date, activity_time, active}]` con todas las sesiones, las canceladas incluidas, por fecha.
+
+**Dispositivo vinculado**: no recibe `section_attendance` ni `section_members`, igual que sigue sin recibir `attendees`, `rsvp` ni `attendee_profiles`.
+
+**Acceso de solo lectura nuevo**:
+- Coordinadores (`coordinator`, `zone-coordinator`, `general-coordinator`): leen las actividades en las que participa alguna sección que su alcance cubre (dueña o instancia activa, conjuntas incluidas): lista, detalle, `GET .../attendance`, `GET .../rsvp` y `GET /activity-series/:seriesId`. La lista se recorta a esas secciones y `section_attendance` solo trae las cubiertas; un `sectionId` no cubierto responde 403 `GUARD_CLUB_SCOPE_REQUIRED`. No aplican el filtro de audiencia de miembro.
+- Pastores: leen las mismas rutas en los clubes de los distritos que atienden (`district_investiture_pastors`), con todo el club visible.
+- Ninguno de los dos escribe, ve el roster ni hace `PUT .../rsvp`.
+- Mecanismo: las opciones `coordinatorSections` y `pastorDistrict` por ruta, que ahora honran también los recursos `activity` y `activity_series` (ver [rbac.md](rbac.md)).
+
+**Unión y División en solo lectura**: `director-union`, `assistant-union`, `director-dia` y `assistant-dia` pierden `activities:create`, `activities:update` y `activities:delete` (bloque «Union and division read-only on activities» de la semilla y migración `20261210130000_revoke_union_division_activity_writes`, **sin aplicar todavía a ninguna base**). Conservan `attendance:manage` y `attendance:read` porque los usan los camporees de unión y `POST /qr/scan`. Para que no pasen lista en actividades de club por territorio, `POST /activities/:id/attendance` y `GET /activities/:id/attendance-roster` declaran `territoryAlsoRequires: ['activities:update']`: quien llega por territorio necesita además ese permiso, y si no, 403 `ACTIVITY_TERRITORY_READ_ONLY`. El personal con asignación activa en una sección participante no se ve afectado (un consejero con `attendance:manage` y sin `activities:update` sigue pasando lista). `admin` conserva `activities:delete` (bloque «Admin deletes held by territorial roles»); `assistant-admin` no lo tiene.
+
+**Pendiente de decisión**: `PATCH /activities/:id { active }` desactiva o reactiva una actividad con solo `activities:update`, sin `activities:delete` (ver [DECISIONS-PENDING.md](../audit/DECISIONS-PENDING.md)).
+
+## Pantalla del panel admin (Actividades V2)
+
+**En `development` (sacdia-admin #343)**, ruta `/dashboard/clubs/activities`. Reemplaza la lista de actividades anterior. Usa la API de «Actividades V2 (backend)» (`from`, `to` e `include=section_attendance`), así que depende de ese backend.
+
+**Qué muestra**: una sola pantalla con tres vistas de los mismos datos y un selector de periodo (trimestre, mes o año) que gobierna las tres. Arriba, cuatro indicadores: actividades, con lista, falta pasar lista y asistencia media (promedio de las actividades con lista y con personas esperadas).
+- **Por sección** (vista inicial): un bloque por sección con sus actividades y la asistencia «N de M» de esa sección, más «Próximas» (hasta un año hacia adelante; tres por bloque con todas las secciones y cinco con una en foco). Cada bloque abre «Así sale en el informe».
+- **Calendario**: el mes con sus actividades; el mes del calendario no mueve el periodo.
+- **Lista**: tabla con filtros por tipo, búsqueda por texto y «Falta pasar lista».
+- La vista, el periodo y la fecha viajan en la URL (`vista`, `periodo`, `fecha`, `cal`). La última vista elegida se recuerda en la cookie `sacdia_admin_activities_view`; una primera visita cae en «Por sección».
+
+**Estado de una actividad** (se calcula en el cliente): próxima, hoy, falta lista (ya pasó y nunca se pasó lista) o con lista. No existe estado «cancelada»: por decisión se dejó fuera; una actividad desactivada simplemente no aparece.
+
+**Pasar lista**: se pasa la lista de toda la actividad, con las personas agrupadas por sección, en una hoja lateral desde el tablero o en línea en el detalle. Un solo guardado (`POST /activities/:id/attendance`, que reemplaza la lista completa): se conservan quienes ya estaban en la lista y ya no están en el roster (salieron del club o entraron por QR), para que guardar no los borre. Al guardar aparece «Siguiente sin lista», que lleva a la siguiente actividad pasada sin lista del alcance.
+
+**«Así sale en el informe»**: hoja por sección y periodo con las actividades y la cifra de la sección. La cifra es el `present` que calcula el backend con la misma función de los informes periódicos (ver [informes-trimestrales-anuales](informes-trimestrales-anuales.md)), así que lo que se ve coincide con el informe.
+
+**Serie y eliminar**: la hoja de la serie muestra sus sesiones y permite alargarla o «Cancelar las futuras». El diálogo de eliminar desactiva solo esa actividad (o esa sesión) y ofrece abrir la serie para cancelar las siguientes.
+
+**Quién ve y quién escribe** (capacidades de la pantalla `activities` en `src/lib/auth/screen-catalog/screens/clubs.ts`):
+- Escriben: `super-admin`, `admin` y `assistant-admin` (este sin eliminar) y el campo local. Crear exige `activities:create`; editar, `activities:update`; eliminar y «Cancelar las futuras», `activities:delete`; pasar lista, `attendance:manage` y `activities:update` a la vez (`requireAll`).
+- Solo lectura (el encabezado muestra «Solo lectura» y no hay botones de escritura): coordinadores (solo las secciones que cubren), pastores (los clubes de sus distritos; solo la lista y el detalle de actividades) y unión y división.
+- Para el pastor el panel abre únicamente `/dashboard/clubs/activities` y el detalle de una actividad; crear, editar y el resto de clubes siguen cerrados.
+
 ## Requisitos funcionales
 
 1. Un miembro con rol director, subdirector, secretario o consejero debe poder crear actividades para su club; el boton de creacion debe ocultarse para usuarios sin ese permiso/rol
@@ -147,7 +199,7 @@ La agenda (`ActivitiesListView`) y el formulario de crear y editar conservan su 
 ## Gaps y pendientes
 
 - **`GET /catalogs/activity-types`**: Existe en backend pero sin documentacion API en ENDPOINTS-LIVE-REFERENCE.md
-- **Reportes de asistencia**: No hay endpoint para obtener estadisticas o reportes de asistencia agregados
+- **Reportes de asistencia**: no hay reportes de asistencia por miembro ni históricos. Sí hay cifras agregadas por sección (`include=section_attendance`; ver «Actividades V2»), en `development` (sacdia-backend #724)
 
 ## Estado de implementacion
 
