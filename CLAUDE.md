@@ -33,7 +33,7 @@ Repos runtime: `development` → `preproduction` (QA) → `main`.
 
 - Se trabaja en ramas creadas desde `development` y se integra con PR a `development`.
 - `preproduction` es el entorno de QA; `main` es release. El producto todavía no está en producción.
-- La documentación describe el código de `development`. El trabajo en ramas sin integrar se marca "Pendiente de merge (PR #N)".
+- La documentación describe el código de `development`. La de un cambio que se integra en la misma ronda se escribe como ya integrada y cita sus PR; el PR de documentación va al final. "Pendiente de merge (PR #N)" queda para el trabajo estacionado en una rama.
 
 ## Comandos desde Raíz
 
