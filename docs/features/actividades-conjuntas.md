@@ -60,4 +60,11 @@ El concepto se implementa sobre la tabla `activity_instances` ya existente: una 
 ## Gaps y pendientes
 
 - **Asistencia conjunta**: No hay un endpoint unificado de asistencia para actividades conjuntas — cada seccion registra asistencia por separado
-- **Reportes**: No hay metricas o reportes especificos para actividades conjuntas
+- **Reportes**: No hay reportes especificos para actividades conjuntas. Las cifras por sección sí existen (en `development`, sacdia-backend #724): ver abajo
+
+## Asistencia por sección en una conjunta
+
+- `section_attendance` (lista y detalle con `include=section_attendance`) trae una fila por sección participante: la dueña primero y luego las instancias activas. En una conjunta («Con todo el club») cada sección, la dueña incluida, cuenta solo a sus propios miembros; una no conjunta cuenta todos los ids de `attendees`. Es la misma regla que usan los informes trimestrales y anuales (ver [informes-trimestrales-anuales](informes-trimestrales-anuales.md)).
+- Lectura de coordinador: basta que su alcance cubra una sola sección participante, dueña o instancia activa, para leer la actividad conjunta; `section_attendance` solo lista las secciones que cubre.
+- El roster de una actividad conjunta trae por miembro `club_section_ids` (todas sus secciones participantes) y `sections[]`.
+- Ver [actividades.md](actividades.md), «Actividades V2».

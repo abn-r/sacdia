@@ -1330,6 +1330,7 @@ Define el presupuesto de puntos por componente dentro de un eje anual:
 
 ## Migraciones recientes
 
+- `20261210130000_revoke_union_division_activity_writes` - En `development` (sacdia-backend #724). Solo DML, sin cambio de esquema e idempotente: borra de `role_permissions` `activities:create`, `activities:update` y `activities:delete` de `director-union`, `assistant-union`, `director-dia` y `assistant-dia` (GLOBAL). Conservan `attendance:manage` y `attendance:read`. Mismo bloque «Union and division read-only on activities» de `prisma/seeds/role-permissions.seed.sql`. **No aplicada en ninguna rama de Neon todavía.**
 - `20261127090000_drop_certification_module_progress` - PR #688 de sacdia-backend. `DROP TABLE IF EXISTS "certification_module_progress"`: proyección legacy que nadie leía ni escribía desde el PR #687. Irreversible; tenía 0 filas en `staging` y `production`. Aplicada en las tres ramas de Neon (2026-11-29).
 - `20261126120000_annual_ranking_progress_snapshots` - PR #686 de sacdia-backend. Tabla `annual_ranking_progress_snapshots` con los puntos de progreso anual por inscripción de club. Aditiva. Aplicada en las tres ramas de Neon (2026-11-29).
 - Pausa de adolescentes sin tutor (backend #659, app #258): `20261114120000_family_pending_guardian_freeze`, DML (`frozen_reason = 'pending_guardian'`, sin `purge_after`) para los que ya pasaron 90 días sin tutor verificado; el relleno tocó 0 filas. Aplicada en Neon `development`, `staging` y `production` (2026-11-13).
