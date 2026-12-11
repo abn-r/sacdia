@@ -138,7 +138,7 @@ Si se modifica codigo que cambie comportamiento, actualizar documentacion en el 
 - Cambio de schema o relaciones: actualizar `docs/database/`.
 - Cambio de flujo funcional: actualizar `docs/features/` (y el canon `runtime-*` del area si existe).
 - Cambio transversal de arquitectura o stack: actualizar `docs/steering/` y `docs/canon/runtime-sacdia.md`.
-- Trabajo que queda en una rama sin integrar: marcar la documentacion "Pendiente de merge (PR #N de <repo>)".
+- Cambio que se integra en la misma ronda: escribir su documentacion como ya integrada, citando sus PR ("en `development` (<repo> #N)"); el PR de documentacion se integra al final. Solo el trabajo estacionado en una rama se marca "Pendiente de merge (PR #N de <repo>)".
 
 ## 6) Checklist rapido antes de cerrar
 
