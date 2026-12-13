@@ -5,6 +5,7 @@
 **Verificado contra código**: 2026-10-04 (rama `development`); secciones «App móvil», «Admin» y detalle de orden actualizadas el 2026-11-09
 **Fase 2 (2026-12-10)**: en `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin #342). Cola territorial `GET /payment-orders/queue`, lectura de unión y división, vencimiento de la orden rechazada. Ver «Fase 2: lectura territorial y vencimiento de rechazadas»
 **Seguros V2 (2026-12-11)**: en `development` (sacdia-backend #727, sacdia-admin #346). La pestaña «Reasignaciones» sale de la pantalla (el historial vive en el detalle de club de Seguros) y las instrucciones de pago se editan desde su encabezado. Ver «Admin»
+**Materiales V2 (2026-12-12)**: en `development` (sacdia-backend #728, sacdia-admin #347). Materiales **lee** la parte bancaria de las instrucciones de pago del Campo Local (`field_payment_order_configs`: banco, titular y una CLABE de 18 dígitos, solo lectura con Prisma) como su cuenta de cobro; no escribe esa tabla y sin cuenta usable no se aprueban pedidos. El override opcional vive en `material_config` (`use_own_account` y sus tres datos bancarios) y se edita en «Materiales › Cobro y entrega». Ver [materials.md](materials.md), «Una cuenta de cobro por campo»
 **Dominios relacionados**: [gestion-seguros.md](gestion-seguros.md) (seguros, reasignaciones, runbook de piloto), [camporees.md](camporees.md), [camporee-orders.md](camporee-orders.md), [camporee-supplies.md](camporee-supplies.md), [materials.md](materials.md)
 
 ## Descripcion de dominio
