@@ -4,6 +4,7 @@
 **Modelo anual de seguros**: en `development` (sacdia-backend PR #664, sacdia-app PR #260, sacdia-admin PR #307); decisión de producto 2026-11-17, ver [gestion-seguros.md](gestion-seguros.md)
 **Verificado contra código**: 2026-10-04 (rama `development`); secciones «App móvil», «Admin» y detalle de orden actualizadas el 2026-11-09
 **Fase 2 (2026-12-10)**: en `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin #342). Cola territorial `GET /payment-orders/queue`, lectura de unión y división, vencimiento de la orden rechazada. Ver «Fase 2: lectura territorial y vencimiento de rechazadas»
+**Seguros V2 (2026-12-11)**: en `development` (sacdia-backend #727, sacdia-admin #346). La pestaña «Reasignaciones» sale de la pantalla (el historial vive en el detalle de club de Seguros) y las instrucciones de pago se editan desde su encabezado. Ver «Admin»
 **Dominios relacionados**: [gestion-seguros.md](gestion-seguros.md) (seguros, reasignaciones, runbook de piloto), [camporees.md](camporees.md), [camporee-orders.md](camporee-orders.md), [camporee-supplies.md](camporee-supplies.md), [materials.md](materials.md)
 
 ## Descripcion de dominio
@@ -36,7 +37,7 @@ Controller con `JwtAuthGuard` + `PermissionsGuard`.
 | POST | `/payment-orders/:orderId/approve` | `field-payment-orders:review` | `global` |
 | POST | `/payment-orders/:orderId/reject` | `field-payment-orders:review` | `global` |
 
-Las reasignaciones de cobertura de seguro (`/insurance/reassignments`, 4 rutas) viven en el mismo módulo. Con el modelo anual `POST` las ejecuta de inmediato la directiva de la sección y `approve`/`reject` solo atienden filas `PENDING` heredadas. Detalle en [gestion-seguros.md](gestion-seguros.md).
+Las reasignaciones de cobertura de seguro (`/insurance/reassignments`, 4 rutas) viven en el mismo módulo. Con el modelo anual `POST` las ejecuta de inmediato la directiva de la sección (desde la app, nunca desde el panel) y `approve`/`reject` solo atienden filas `PENDING` heredadas. El panel ya no las lista: el historial por club sale de `GET /clubs/:clubId/insurance/overview` (Seguros). Detalle en [gestion-seguros.md](gestion-seguros.md).
 
 Reglas verificadas en `field-payment-orders.service.ts`, `state-machine.ts` y `fulfillment/`:
 
@@ -44,7 +45,7 @@ Reglas verificadas en `field-payment-orders.service.ts`, `state-machine.ts` y `f
 - **Estados**: `ISSUED → PROOF_SUBMITTED | CANCELLED | EXPIRED`; `PROOF_SUBMITTED → APPROVED | PROOF_REJECTED`; `PROOF_REJECTED → PROOF_SUBMITTED | CANCELLED` (en `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin #342): `| EXPIRED`). `APPROVED`, `CANCELLED` y `EXPIRED` son terminales. Transición inválida: 422 `FIELD_PAYMENT_ORDER_INVALID_TRANSITION`.
 - **Seguro anual**: la emisión de seguro ya no exige `field_payment_orders_v1` (solo camporee). Los beneficiarios pueden ser miembros o directiva de la sección. Cada línea guarda `purpose_ref_id` = id del año eclesiástico y una persona no puede estar cubierta ni en otra orden `ISSUED`/`PROOF_SUBMITTED`/`PROOF_REJECTED`/`APPROVED` del mismo año: 409 `FIELD_PAYMENT_ORDER_DUPLICATE_BENEFICIARY` con `data.conflicts[]` (`user_id`, `name`, `reason` `already_covered` | `in_live_order`, `section_name`, `club_name`, `folio`; el filtro de errores HTTP ahora devuelve el campo opcional `data`). Un ciclo con año terminado da 400 `FIELD_PAYMENT_ORDER_CYCLE_INVALID`. La vigencia llega al `end_date` del año. Las órdenes de lista y detalle traen `beneficiary_name` e `is_staff` por línea.
 - **Idempotency-Key**: debe ser UUID; si no, 400 `VALIDATION_FAILED` (`idempotency_key_not_uuid`). Los ids de beneficiario aceptan cualquier versión de UUID.
-- **Emisión**: exige el flag `field_payment_orders_v1` activo para el Campo Local (`FIELD_PAYMENT_ORDER_FLAG_DISABLED`), al menos un beneficiario y costo unitario mayor que cero (`FIELD_PAYMENT_ORDER_COST_NOT_CONFIGURED`). Total = costo unitario × beneficiarios. Un beneficiario con otra orden activa produce 409 `FIELD_PAYMENT_ORDER_DUPLICATE_BENEFICIARY`.
+- **Emisión**: la de camporee exige el flag `field_payment_orders_v1` activo para el Campo Local (`FIELD_PAYMENT_ORDER_FLAG_DISABLED`); la de seguro no depende del flag. En ambas: al menos un beneficiario y costo unitario mayor que cero (`FIELD_PAYMENT_ORDER_COST_NOT_CONFIGURED`). Total = costo unitario × beneficiarios. Un beneficiario con otra orden activa produce 409 `FIELD_PAYMENT_ORDER_DUPLICATE_BENEFICIARY`.
 - **Idempotencia**: el header `Idempotency-Key` hace que una segunda petición del mismo emisor con la misma clave devuelva la orden existente.
 - **Folio**: `ORD{año}{0001}`, contador por Campo Local y año en `field_payment_folio_counters`.
 - **Vencimiento**: `expires_at` = emisión + `field_payment_orders.expiry_days` (por defecto 15). Las órdenes `ISSUED` vencidas pasan a `EXPIRED` de forma perezosa: en bloque al llamar a `GET /payment-orders` o `GET /payment-orders/review-queue`, y una a una al leer el detalle, cancelar o subir comprobante (subir comprobante a una orden vencida responde `FIELD_PAYMENT_ORDER_EXPIRED`). No hay cron. En `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin #342): la perezosa también cubre `PROOF_REJECTED` (ver «Fase 2»), y `GET /payment-orders/queue` también la dispara.
@@ -73,9 +74,13 @@ Reglas verificadas en `payment-obligations.service.ts`:
 
 ### Admin
 
-- `/dashboard/payment-orders` (`PaymentOrdersClient`): pestañas de pendientes (`PaymentObligationsClient`, consume `/payment-obligations/pending`), bandeja de órdenes y reasignaciones (`ReassignmentsTray`). En el sidebar va junto a «Finanzas de clubes» (grupo Operación).
+- `/dashboard/payment-orders` (`PaymentOrdersClient`): la bandeja de órdenes (`PaymentOrdersQueue`, ver el rediseño de la cola más abajo). En el sidebar va junto a «Finanzas de clubes» (grupo Operación).
+- **Seguros V2 — en `development` (sacdia-backend #727, sacdia-admin #346)** (2026-12-11):
+  - **Sin pestaña «Reasignaciones»** (se borró `ReassignmentsTray`): el historial vive en el detalle de club de Seguros, con club, sección y año.
+  - **«Instrucciones de pago»** es una acción del encabezado de la página (`PaymentInstructionsSheet`, hoja lateral con el formulario de `GET|POST /payment-orders/config`). La gobierna la capability `configure_payment_instructions` de la pantalla `payment-orders` (permiso `field-payment-orders:configure`), que antes colgaba de Seguros › Configuración, más el territorio del actor (`resolvePaymentInstructionsAccess`, `src/lib/payment-orders/instructions-access.ts`): solo la ve quien la API deja guardar (`FieldPaymentOrderConfigsService.resolveTargetLocalField`), es decir un actor anclado a un Campo Local (edita el suyo) o un `super-admin` sin Campo (elige el Campo en el formulario). Un `admin` anclado a unión o división tiene el permiso pero no ve la acción, porque la API le responde 403 `FIELD_PAYMENT_ORDER_FORBIDDEN`. Si el Campo del actor no tiene instrucciones (`GET /payment-orders/config` responde 404) se muestra un aviso con el mismo botón.
+  - **`viewAny` de `payment-orders`** pasa a `field-payment-orders:review` o `field-payment-orders:read`: ya no incluye `insurance:read`. El único tab que queda es `orders`.
 - **Rediseño de la cola — en `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin #342)** (2026-12-10). Sustituye la estructura anterior de pestañas:
-  - Pestañas «Por revisar», «Esperan pago», «Rechazadas», «Todas» y «Reasignaciones» (`PaymentOrdersQueue`, consume `GET /payment-orders/queue`); cada una lleva su conteo. Ya no hay pestaña de pendientes con `PaymentObligationsClient`.
+  - Pestañas «Por revisar», «Esperan pago», «Rechazadas» y «Todas» (`PaymentOrdersQueue`, consume `GET /payment-orders/queue`); cada una lleva su conteo. Ya no hay pestaña de pendientes con `PaymentObligationsClient`.
   - Filtros en un renglón, sin etiqueta visible: propósito, club (`data.clubs` de la cola; se oculta con 0 o 1 club) y búsqueda por folio o club.
   - «Por revisar» ordena por la espera más antigua y marca las que llevan 7 días o más (`LONG_WAIT_DAYS`). «Rechazadas» muestra la fecha límite para volver a subir el comprobante.
   - Quien solo tiene lectura (`viewer.can_review === false`, por ejemplo la Unión) ve la frase «Las revisa el Campo local que cobra cada orden» y ningún botón de aprobar o rechazar.
@@ -86,8 +91,8 @@ Reglas verificadas en `payment-obligations.service.ts`:
   - «Aprobar» pide confirmación con folio y total.
   - El panel de revisión muestra club, sección, camporee y Campo Local (campos de `GET /payment-orders/:orderId`).
   - La columna de acciones queda fija a la derecha; a menos de 1280 px se ocultan beneficiarios y fecha de emisión.
-- La pestaña de reasignaciones es un historial con nombres (`from_user_name`, `to_user_name`, `requested_by_name`, `reviewed_by_name`).
-- `/dashboard/insurance/config`: productos, ciclos e instrucciones de pago del Campo Local.
+- `GET /insurance/reassignments` sigue devolviendo los nombres (`from_user_name`, `to_user_name`, `requested_by_name`, `reviewed_by_name`), pero el panel ya no lo consume.
+- Precio y fecha límite del seguro se configuran en `/dashboard/insurance/config` (Seguros), no aquí.
 
 ### App móvil
 

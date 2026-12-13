@@ -1,6 +1,7 @@
 # Gestion de Seguros (Insurance)
 
 **Estado**: IMPLEMENTADO (modelo anual en `development` desde sacdia-backend PR #664, sacdia-app PR #260 y sacdia-admin PR #307)
+**Seguros V2 «Cobertura por club» (2026-12-11)**: en `development` (sacdia-backend #727, sacdia-admin #346). Lecturas territoriales de cobertura, configuración anual por Campo Local y panel reorganizado. Ver «Seguros V2: cobertura por club»
 
 ## Descripcion de dominio
 
@@ -18,7 +19,7 @@ El seguro institucional cubre a las personas de una sección de club (miembros y
 
 ### Reasignación directa
 
-`POST /insurance/reassignments` (permiso `field-payment-orders:create`) la ejecuta de inmediato la directiva de la sección; no pasa por el Campo Local. La fila de `insurance_reassignment_requests` se guarda `APPROVED` (revisor = actor) solo como auditoría. Condiciones (400 `INSURANCE_REASSIGNMENT_INVALID` con `reason`): cobertura `ACTIVE` de un miembro y vigente (`assignment_not_active_member`, `assignment_expired`, `assignment_not_current_year`), titular distinto del destino (`same_user`), **el titular ya salió del club** (`holder_still_in_club`), destino activo en la misma sección (`destination_not_in_section`) y sin cobertura ni orden viva del año (409 `DUPLICATE_BENEFICIARY`). Mueve el assignment, registra el movimiento `REASSIGNED` y mueve el puente `member_insurances`. `approve` y `reject` quedan solo para filas `PENDING` heredadas. `GET /insurance/reassignments` ahora incluye `from_user_name`, `to_user_name`, `requested_by_name` y `reviewed_by_name`.
+`POST /insurance/reassignments` (permiso `insurance:create`) la ejecuta de inmediato la directiva de la sección; no pasa por el Campo Local. La fila de `insurance_reassignment_requests` se guarda `APPROVED` (revisor = actor) solo como auditoría. Condiciones (400 `INSURANCE_REASSIGNMENT_INVALID` con `reason`): cobertura `ACTIVE` de un miembro y vigente (`assignment_not_active_member`, `assignment_expired`, `assignment_not_current_year`), titular distinto del destino (`same_user`), **el titular ya salió del club** (`holder_still_in_club`), destino activo en la misma sección (`destination_not_in_section`) y sin cobertura ni orden viva del año (409 `DUPLICATE_BENEFICIARY`). Mueve el assignment, registra el movimiento `REASSIGNED` y mueve el puente `member_insurances`. `approve` y `reject` quedan solo para filas `PENDING` heredadas. `GET /insurance/reassignments` ahora incluye `from_user_name`, `to_user_name`, `requested_by_name` y `reviewed_by_name`.
 
 ### Endpoints nuevos (`insurance-coverage.controller.ts`)
 
@@ -26,6 +27,19 @@ Ambos con `insurance:read` sobre `club_section`.
 
 - `GET /club-sections/:sectionId/insurance/overview` -> `data`: `year` (`ecclesiastical_year_id`, `label`, `start_date`, `end_date`) o `null`; `cycle` (`insurance_cycle_config_id`, `unit_cost`, `purchase_deadline`, `currency`) o `null`; `counts` (`total`, `covered`, `in_process`, `uninsured`); `free_coverages_count`; `people[]` con `user_id`, `name`, `picture`, `role_label`, `is_staff`, `status` (`covered` | `in_order` | `in_review` | `proof_rejected` | `uninsured`), `coverage` (`source` = `paid_here` | `paid_elsewhere` | `reassigned`, sección/club de pago, folio, `approved_at`, `valid_until`, datos de reasignación) y `active_order` (`order_id`, `folio`, `status`, `expires_at`).
 - `GET /club-sections/:sectionId/insurance/free-coverages` -> `data: { count, items[] }`; cada item trae `insurance_assignment_id`, `holder`, `valid_until`, `order_id`, `order_folio` y `left_at`: coberturas vigentes cuyo titular ya no está en el club (reasignables).
+
+### Seguros V2: cobertura por club
+
+**En `development` (sacdia-backend #727, sacdia-admin #346).** Decisiones de producto 2026-12-11. Contrato de cada ruta en [ENDPOINTS-LIVE-REFERENCE.md](../api/ENDPOINTS-LIVE-REFERENCE.md); verificado contra `insurance-coverage.controller.ts`, `insurance-coverage-territory.service.ts`, `insurance-coverage-scope.ts`, `insurance-annual-config.controller.ts` y `insurance-annual-config.service.ts`.
+
+- **Lecturas territoriales** (`insurance:read`): `GET /insurance/coverage` (portada: `viewer`, `year`, `totals`, `local_fields[]` con precios, fecha límite y si tiene instrucciones de pago, y `clubs[]` con sus secciones y conteos), `GET /insurance/coverage/people?search=` (búsqueda de personas del territorio: nombre sin distinguir acentos ni mayúsculas, de 2 a 100 caracteres, máximo 20 resultados, una fila por persona) y `GET /clubs/:clubId/insurance/overview` (detalle de un club: una entrada por sección con su gente, los seguros libres del club y las reasignaciones ejecutadas del año vigente, de la más reciente a la más antigua). Solo el año eclesiástico vigente; sin año, los conteos van en cero.
+- **Alcance de las tres lecturas.** Misma escalera que la cola de órdenes: acceso global (super-admin sin Campo Local) ve todo; revisor con Campo Local, su Campo; lector territorial de nivel `local_field`, `union` o `division`, su territorio; territorio `unconfigured` responde 403 `ADMIN_USER_SCOPE_MISSING`; cualquier otro (pastor, coordinadores y roles de club) responde 403 `INSURANCE_COVERAGE_SCOPE_FORBIDDEN`. `local_field_id` solo recorta dentro del territorio. Solo cuentan Campos Locales y clubes activos.
+- **Un solo clasificador de personas.** El estado de cada persona (`covered` | `in_order` | `in_review` | `proof_rejected` | `uninsured`) sale del mismo clasificador (`InsuranceCoverageService`) en la sección, el club y el agregado, así que no pueden discrepar. `GET /club-sections/:sectionId/insurance/overview` suma, de forma aditiva, `active_order.proof_submitted_at` y `coverage.classification` (`ORDINARY` | `EXTRAORDINARY`, de la compra confirmada; `null` en cobertura heredada).
+- **Configuración anual por Campo Local** (`insurance:configure`): `GET|PUT /insurance/annual-config`. El producto de seguro queda oculto: un producto `GENERAL` + `FIXED_MONTHS` por Campo Local (el activo de menor id; si no existe, el `PUT` crea «Seguro anual» de 12 meses). El `PUT` recibe `purchase_deadline` y `prices[]` (`club_type_id`, `unit_cost`), hace upsert del ciclo anual de cada tipo de club enviado y aplica la misma fecha límite a todos los ciclos del Campo en el año; los tipos no enviados no se tocan. Todo en una transacción. Si algún ciclo del Campo ya tiene una compra `CONFIRMED` y la fecha cambia, responde 409 `INSURANCE_CYCLE_DEADLINE_LOCKED` y no escribe nada; sin año eclesiástico vigente, 409 `INSURANCE_ANNUAL_CONFIG_NO_YEAR`. El precio sigue editable con pagos aprobados y solo aplica a órdenes nuevas. La respuesta trae `deadline_locked`, `paid_people_count` por tipo de club (personas cubiertas por órdenes aprobadas de ese ciclo), `has_payment_instructions` y `multiple_products` (más de un ciclo activo para el mismo año y tipo de club: cuenta el de menor id, como el resumen). Quién configura sale de la misma regla que `InsuranceConfigScopeResolver`, sin lanzar error, y llega en `viewer.can_configure` de `GET /insurance/coverage`.
+- **Los endpoints de productos y ciclos siguen**, pero el panel ya no los llama.
+- **Coordinadores fuera.** `zone-coordinator` y `general-coordinator` pierden `insurance:read` (bloque del seed `role-permissions.seed.sql` y migración `20261211120000_remove_coordinator_insurance_read`, solo DML e idempotente; **no aplicada en ninguna rama de Neon todavía**). Nada en la API ni en la app dependía de ese permiso para esos roles: `GET /insurance/expiring` usa un guard de roles, no el permiso.
+- **Códigos de error nuevos**: 403 `INSURANCE_COVERAGE_SCOPE_FORBIDDEN`, 409 `INSURANCE_ANNUAL_CONFIG_NO_YEAR`.
+- **Lo que el panel nunca hace desde Seguros**: emitir órdenes, subir o mostrar comprobantes, aprobar o rechazar, ni reasignar. Eso vive en Órdenes de pago y en la app.
 
 ### Pendientes del dashboard
 
@@ -40,7 +54,12 @@ Ambos con `insurance:read` sobre `club_section`.
 
 ### Superficies
 
-- **Admin**: Seguros > «Por sección» es de solo lectura sobre `overview`; la pestaña de reasignaciones en `/dashboard/payment-orders` es un historial con nombres; el formulario de productos usa los enums correctos (`GENERAL` | `EVENT`, `FIXED_MONTHS` | `EVENT_DATES`).
+- **Admin** (Seguros V2, en `development` (sacdia-backend #727, sacdia-admin #346)): el menú Seguros tiene «Cobertura» y «Configuración». Todo es de solo lectura salvo el precio y la fecha límite.
+  - **Cobertura** (`/dashboard/insurance`, pantalla `insurance-by-section`, `insurance:read`) reemplaza a «Por sección»: portada por club y por Campo Local, búsqueda de personas del territorio y detalle de club en `/dashboard/insurance/clubs/[clubId]` (un grupo por sección, seguros libres e historial de reasignaciones; `?person=<user_id>` abre la hoja de esa persona). Los enlaces viejos `?club=&section=` redirigen al detalle del club.
+  - **Seguro {año}** (`/dashboard/insurance/config`, pantalla `insurance-config`, `insurance:read` para entrar): quien configura (`viewer.can_configure`: `director-lf`, `assistant-lf`, `admin` con Campo Local anclado y `super-admin`) fija el precio por tipo de club y una fecha límite de su Campo; el super-admin sin Campo propio elige el Campo en la tabla «Precio por campo». Unión, división, `admin` sin Campo y `assistant-admin` ven «Precio por campo» en solo lectura (precio, fecha límite y si el Campo tiene instrucciones de pago; no muestran datos bancarios). La hoja avisa «N personas pagaron $X; el nuevo precio aplica a órdenes nuevas» y, antes de guardar, que la fecha límite deja de moverse con el primer pago aprobado. Pasada la fecha, el pago sigue permitido y cuenta como fuera de plazo. La capability `configure` (tab) de `insurance-config` está declarada pero la página no la consulta: el panel decide con `viewer.can_configure`, nunca con el permiso solo (un `admin` anclado a una unión tiene `insurance:configure` y recibe 403).
+  - **Instrucciones de pago** ya no se editan en Seguros: son una acción del encabezado de Órdenes de pago (capability `configure_payment_instructions` de la pantalla `payment-orders`, permiso `field-payment-orders:configure`). Seguros solo marca «Sin instrucciones de pago» y enlaza a Órdenes de pago a quien puede guardarlas (actor anclado a un Campo Local o `super-admin` sin Campo; ver [ordenes-de-pago.md](ordenes-de-pago.md)).
+  - **Reasignaciones**: la pestaña salió de Órdenes de pago; el historial vive en el detalle de club de Seguros, con club, sección y año.
+  - Las capabilities `create`, `update` y `delete` de `insurance-by-section` siguen en el catálogo de pantallas aunque sus endpoints están retirados (ver [DECISIONS-PENDING](../audit/DECISIONS-PENDING.md)).
 - **App**: un solo flujo en `lib/features/insurance/`: resumen en inicio y «Por atender», lista de miembros y directiva, «Asegurar» (emisión de orden), detalle de orden que muestra solo el estado actual con una hoja con todos los estados, lista de órdenes, cobertura por persona y «Reasignar».
 - Idempotency-Key de emisión debe ser UUID (400 `VALIDATION_FAILED`, `idempotency_key_not_uuid`); los ids de beneficiario y destino aceptan cualquier versión de UUID.
 
@@ -50,7 +69,7 @@ Ambos con `insurance:read` sobre `club_section`.
 - **Controller**: `src/insurance/insurance.controller.ts`; service `src/insurance/insurance.service.ts`; DTOs en `src/insurance/dto/`.
 - **Guards**: `JwtAuthGuard` + `PermissionsGuard`; `GET /api/v1/insurance/expiring` agrega `GlobalRolesGuard`.
 - Alta y edición legacy y compras por cantidad: ver «Retirado». Las lecturas de compras (`GET /club-sections/:sectionId/insurance/purchases` y su detalle) siguen disponibles.
-- Config por Campo Local (`insurance:configure`): `GET|POST /insurance/products`, `PATCH /insurance/products/:id`, `GET|POST /insurance/cycles`, `PATCH /insurance/cycles/:id`. Director y asistente de campo local configuran su propio campo (otro -> 403); super-admin y admin usan `?local_field_id=`.
+- Config por Campo Local (`insurance:configure`): `GET|POST /insurance/products`, `PATCH /insurance/products/:id`, `GET|POST /insurance/cycles`, `PATCH /insurance/cycles/:id` y, desde Seguros V2, `GET|PUT /insurance/annual-config` (`insurance-annual-config.controller.ts`; el panel solo usa esta última). Director y asistente de campo local y `admin` con Campo Local configuran su propio campo (otro -> 403 `INSURANCE_CONFIG_LOCAL_FIELD_SCOPE_REQUIRED`; en `annual-config`, pedir otro Campo con `?local_field_id=` lo corta antes el guard con 403 `GUARD_CLUB_SCOPE_REQUIRED`); solo `super-admin` sin Campo propio elige con `?local_field_id=`; un `admin` sin Campo recibe 403 y `assistant-admin` no configura (`INSURANCE_CONFIG_ROLE_FORBIDDEN`).
 - El flag `field_payment_orders_v1` ya solo rige camporees; el alta legacy de seguros está bloqueada siempre.
 
 ### Órdenes de pago territoriales
@@ -59,15 +78,24 @@ Módulo `src/field-payment-orders/`: emisión con beneficiarios nombrados, PDF c
 
 ### Runbook piloto por Campo Local (operación humana)
 
-1. Crear `insurance_products` + `insurance_cycle_configs` del Campo Local (admin > Seguros > Configuración, `insurance:configure`) con `unit_cost` y `purchase_deadline` del año vigente.
-2. Capturar `field_payment_order_configs` (banco y/o caja). Sin config activa el PDF falla con `FIELD_PAYMENT_ORDER_CONFIG_NOT_FOUND`.
+1. Fijar el precio por tipo de club y la fecha límite del año vigente del Campo Local (admin > Seguros > Configuración, `insurance:configure`); el panel crea el producto oculto y los `insurance_cycle_configs`.
+2. Capturar `field_payment_order_configs` (banco y/o caja) desde Órdenes de pago > «Instrucciones de pago». Sin config activa el PDF falla con `FIELD_PAYMENT_ORDER_CONFIG_NOT_FOUND`.
 3. Verificar el seed de `field-payment-orders:*` (`prisma/seeds/permissions.seed.sql` + `role-permissions.seed.sql`).
 4. Solo para camporees: agregar el `local_field_id` a `system_config.field_payment_orders_v1`.
 5. Resolver las `insurance_purchases` en `PENDING_CONFIRMATION` heredadas para no dejar compras huérfanas.
 6. Antes de desplegar el backend en cada entorno: normalizar `field_payment_order_lines.purpose_ref_id` de las líneas de seguro al id del año eclesiástico (SQL en sacdia-backend PR #664). Aplicado el 2026-11-17 en development (10 filas), staging y producción (0 filas: aún no había órdenes de seguro).
 
 ### Base de datos
-- `member_insurances` — Seguros por miembro con campos:
+
+Modelo anual (esquema en [SCHEMA-REFERENCE.md](../database/SCHEMA-REFERENCE.md); Seguros V2 no cambió el esquema):
+
+- `insurance_products` — un producto por Campo Local; el panel solo maneja uno oculto (`GENERAL` + `FIXED_MONTHS`, «Seguro anual», 12 meses).
+- `insurance_cycle_configs` — precio (`unit_cost`) y `purchase_deadline` por (producto, Campo Local, año eclesiástico, tipo de club). Es lo que escribe `PUT /insurance/annual-config`.
+- `insurance_purchases` — compra confirmada al aprobar una orden (`CONFIRMED`, con `classification` `ORDINARY` | `EXTRAORDINARY` según la fecha límite); el resto es legado de compras por cantidad.
+- `insurance_coverage_slots` e `insurance_assignments` — el cupo materializado y la cobertura de cada persona (`ACTIVE`, `valid_until` = fin del año); `insurance_slot_movements` guarda el journal (`REASSIGNED`, etc.).
+- `field_payment_orders`, `field_payment_order_lines`, `field_payment_order_proofs`, `field_payment_order_configs` — la orden, sus beneficiarios, comprobantes e instrucciones de pago (ver [ordenes-de-pago.md](ordenes-de-pago.md)).
+- `insurance_reassignment_requests` — auditoría de reasignaciones (`APPROVED` al ejecutarse directo). No guarda club, sección ni año: el historial por club se reconstruye uniendo por asignación → cupo → sección actual.
+- `member_insurances` — puente que usa camporees (y registros legacy) con campos:
   - `insurance_id` (PK INT), `user_id` (FK UUID), `insurance_type` (ENUM), `policy_number`, `provider`, `start_date`, `end_date`, `coverage_amount` (DECIMAL), `active`, `evidence_file_url`, `evidence_file_name`
   - Auditoria: `created_by_id` (FK UUID), `modified_by_id` (FK UUID)
 - Relacion con `camporee_members` via `insurance_id`
@@ -81,14 +109,15 @@ Módulo `src/field-payment-orders/`: emisión con beneficiarios nombrados, PDF c
 2. El precio lo fija el Campo Local por año y tipo de club
 3. Se paga con una orden que nombra beneficiarios y el Campo Local aprueba el comprobante
 4. La cobertura pertenece al club y se reasigna directamente cuando el titular se va
-5. La sección ve su estado anual (cubiertos, en proceso, sin seguro) y recibe avisos de plazo
+5. La sección ve su estado anual (cubiertos, en proceso, sin seguro) y recibe avisos de plazo; unión, división, Campo Local y administración ven la cobertura por club y por Campo (Seguros V2)
 6. Camporees sigue validando la cobertura vía `member_insurances` (puente)
 
 ## Decisiones de diseno
 
 - **Modelo anual (2026-11-17)**: reemplaza el alta manual y las compras por cantidad; ver [DECISIONS-PENDING](../audit/DECISIONS-PENDING.md).
 - **Cobertura = assignment `ACTIVE`**; `member_insurances` queda como puente para camporees.
-- **Reasignación directa** sin aprobación del Campo Local; la auditoría queda en `insurance_reassignment_requests`.
+- **Reasignación directa** sin aprobación del Campo Local; la auditoría queda en `insurance_reassignment_requests`. El panel nunca reasigna: es una acción de la app.
+- **Seguros V2 (2026-12-11)**: el historial de reasignaciones vive en el detalle de club de Seguros; unión, división, `admin` sin Campo y `assistant-admin` leen el precio de cada Campo (solo lectura); los coordinadores de zona y generales no entran a Seguros; el producto desaparece de la interfaz; las instrucciones de pago pasan a Órdenes de pago; sin exportación en esta versión.
 - **Evidencia en R2** (bucket `INSURANCE_EVIDENCE`) solo aplica a los registros legacy existentes.
 
 ## Gaps y pendientes
@@ -96,3 +125,4 @@ Módulo `src/field-payment-orders/`: emisión con beneficiarios nombrados, PDF c
 - Sin notificaciones push ni correo de vencimiento o de plazo; solo el pendiente del dashboard.
 - El plan [2026-07-23-insurance-capacity-redesign-design.md](../plans/2026-07-23-insurance-capacity-redesign-design.md) queda superado por el modelo anual donde difiera (cupos libres entre secciones, compras por cantidad, componente de ranking `insurance_purchase_timeliness` sin implementar).
 - Falta decidir el destino de las tablas y endpoints de compras por cantidad (hoy solo lectura funcional).
+- Falta decidir si una persona que perdió su seguro por reasignación y vuelve a la sección puede asegurarse otra vez en el mismo año. Hoy la vista la muestra «Sin seguro», pero `POST /insurance/payment-orders` responde 409 `in_live_order`: `findLiveOrderLines` (`insurance-coverage.service.ts`) cuenta también las órdenes `APPROVED` del año.
