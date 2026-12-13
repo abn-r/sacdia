@@ -1,7 +1,7 @@
 # Inventario
 
 **Estado**: IMPLEMENTADO
-**Actualizado**: 2026-11-19 (sección de la app móvil verificada contra `development`)
+**Actualizado**: 2026-12-12 (Materiales e inventario V2: lectura territorial y panel de inventario de clubes, en `development`: sacdia-backend #728, sacdia-admin #347); sección de la app móvil, 2026-11-19 (verificada contra `development`)
 
 ## Descripcion de dominio
 
@@ -17,7 +17,9 @@ Cada item del inventario pertenece a una instancia/seccion operativa de club (`c
 - **Controller**: `src/inventory/inventory.controller.ts`
 - **Service**: `src/inventory/inventory.service.ts`
 - **Guards**: JwtAuthGuard, PermissionsGuard
-- **8 endpoints**:
+- **10 endpoints**:
+  - `GET /api/v1/inventory/summary` — Resumen por club del territorio del actor (panel; ver «Lectura territorial y escritura»)
+  - `GET /api/v1/inventory/clubs/:clubId/overview` — Inventario completo de un club agrupado por sección (panel)
   - `GET /api/v1/inventory/catalogs/inventory-categories` — Listar categorias de inventario
   - `GET /api/v1/inventory/clubs/:clubId/inventory` — Listar items del inventario de una instancia de club
   - `POST /api/v1/inventory/clubs/:clubId/inventory` — Agregar nuevo item al inventario
@@ -28,14 +30,11 @@ Cada item del inventario pertenece a una instancia/seccion operativa de club (`c
   - `DELETE /api/v1/inventory/inventory/:id` — Eliminar logicamente un item (`active=false`)
 
 ### Admin
-- **UI funcional en `/dashboard/inventory`**
-  - selector de club
-  - filtro por categoria
-  - tabla de items
-  - dialogos de alta/edicion/eliminacion
-  - dialogo de historial por item
-- Consume categorias, listado, alta, edicion, eliminacion logica e historial
-- Campos extendidos (admin, ya en `development`, commit `36b8186b`): dialogo de alta/edicion en 2 pasos con los campos extendidos (al editar, un campo vaciado se envia como `null`), columna de condicion con badge en la tabla, dialogo de detalle de solo lectura y etiquetas de los campos nuevos en el historial (i18n es/en/fr/pt-BR)
+- **«Inventario de clubes» (Materiales e inventario V2)**, dos pantallas territoriales en `/dashboard/inventory`, alimentadas por `GET /inventory/summary` y `GET /inventory/clubs/:clubId/overview`:
+  - `/dashboard/inventory?field=`: aterrizaje con «Piden atención» (hasta 5 clubes y «Ver todos») y «Todos los clubes» (búsqueda por club, selector de campo y columna «Campo local» solo con varios campos en el alcance, columnas Secciones con logos, Artículos, Piezas, «En regular o malo», «Valor estimado» y «Último cambio»; paginación en el cliente pasados 50). Si el alcance tiene un solo club, redirige a su página. Las URL viejas con `?club=&section=` redirigen a `/dashboard/inventory/clubs/{club}?section={section}`.
+  - `/dashboard/inventory/clubs/[clubId]?section=&item=&q=&condition=&cat=`: el inventario de un club con un bloque por sección, búsqueda, condición y categoría, y una hoja lateral por artículo (fotos, condición, cantidad, datos e historial). Quien puede escribir (`viewer.can_create`, `can_update`, `can_delete` de la API) ve «Nuevo artículo» (en cada sección) y «Registrar artículo» (arriba; con varias secciones pregunta en cuál), y el menú ⋯ de cada fila con «Ver historial», «Editar…» y «Eliminar…»; con `can_update` también cambia la condición y la cantidad directo en la fila (queda en el historial). Un rol sin `can_update` ni `can_delete` (los territoriales) lee la nota «Solo lectura. El club corrige su inventario en la app; Administración también puede hacerlo desde el panel.», no tiene menú en las filas y abre el artículo para ver sus fotos y su historial. Con `can_update` pero sin `can_delete` (`assistant-admin`), el menú explica que Asistente de administración no elimina artículos. La búsqueda del aterrizaje («Club») no se guarda en la URL; sí la de la página del club.
+  - Alta y edición en modal interceptado (`/dashboard/inventory/new?club=&section=`, `/dashboard/inventory/[id]/edit?club=&section=`; `club` es obligatorio, sin él redirige al aterrizaje), de dos pasos («Principal» y «Detalles»), con el formulario existente.
+- Campos extendidos (admin, ya en `development`, commit `36b8186b`): dialogo de alta/edicion en 2 pasos con los campos extendidos (al editar, un campo vaciado se envia como `null`), condicion con badge, detalle de solo lectura y etiquetas de los campos nuevos en el historial (i18n es/en/fr/pt-BR)
 
 ### App Movil
 
@@ -94,6 +93,35 @@ Cada item del inventario pertenece a una instancia/seccion operativa de club (`c
 - La base impone la regla con dos CHECK: `club_inventory_condition_check` y `club_inventory_estimated_value_check`.
 - **Historial**: el `UPDATE` registra un renglon en `inventory_history` por cada campo extendido que cambia de verdad (comparando valor anterior y nuevo; `estimated_value` se guarda como texto). El `CREATE` sigue registrando solo `name` y `amount`; los campos extendidos del alta no generan renglones de historial.
 
+### Lectura territorial y escritura (D2)
+
+Los roles territoriales **solo leen** el inventario de los clubes. La escritura es del club (en la app) y de Administración (`admin`, `assistant-admin`, `super-admin`) dentro de su territorio.
+
+| Rol | Leer inventario de clubes | Crear y editar | Eliminar |
+|---|---|---|---|
+| `director-lf`, `assistant-lf` (su Campo) | sí | no | no |
+| `director-union`, `assistant-union`, `director-dia`, `assistant-dia` (su territorio) | sí | no | no |
+| `admin` | sí, en su territorio | sí, en su territorio | sí |
+| `assistant-admin` | sí, en su territorio | sí, en su territorio | no (el comodín excluye `:delete`) |
+| `super-admin` | todo | sí | sí |
+| Cargos de club `director`, `secretary` y `secretary-treasurer` (app) | su sección | sí, su sección | sí, su sección |
+| Pastor y coordinadores | no | no | no |
+
+- **Permisos**: migración `20261211130000_materials_inventory_supervision_grants` y el seed quitan `inventory:create`, `inventory:update` e `inventory:delete` a los seis roles territoriales, y dan `inventory:delete` a `admin` de forma explícita (antes le llegaba solo por el bloque «Admin deletes held by territorial roles», que deja de aplicar). Las lecturas `inventory:read` no cambian.
+- **Defensa en las rutas**: `POST /inventory/clubs/:clubId/inventory`, `PATCH /inventory/inventory/:id`, `POST /inventory/inventory/:id/evidences` y `DELETE /inventory/inventory/:id` declaran `territoryAlsoRequires`. Un actor territorial entra a otro club solo por la rama de territorio y esa rama exige el permiso global de escritura; si no lo tiene responde 403 `INVENTORY_TERRITORY_READ_ONLY` («Tu rol territorial puede ver el inventario de los clubes, pero no modificarlo»), aunque un cargo de club suyo le conceda `inventory:update` para su propio club.
+- **Administración anclada a unión o división** también escribe en su territorio (es el canal de corrección); a diferencia de Materiales, el inventario de clubes no distingue operar de supervisar entre los roles de Administración.
+
+### Dos modelos de lectura para el panel
+
+Ambos usan `inventory:read`, responden con el sobre `{ status, data }`, y devuelven 403 `INVENTORY_TERRITORY_REQUIRED` a un rol de club (sin territorio) y 403 `ADMIN_USER_SCOPE_MISSING` a un `admin` sin ancla.
+
+- **`GET /inventory/summary?local_field_id=`** (recurso `global`, `bind: local_field` opcional): una fila por club activo con al menos una sección activa, sin paginar y con un número fijo de consultas. Cada club trae `local_field`, `sections`, `items`, `pieces`, `regular`, `bad`, `value_estimated`, `last_change_at` y `attention`; arriba, `totals` (`clubs`, `attention_clubs`, `bad_items`) y `viewer` (`multi_field`, `can_create`, `can_delete`).
+- **`GET /inventory/clubs/:clubId/overview`** (recurso `club`): el inventario completo del club, por sección, con los artículos activos en la forma de la lista por sección más `last_change_at`, `counts` por sección, `summary` y `viewer` (`can_create`, `can_update`, `can_delete`). Las secciones sin artículos aparecen con ceros; club inexistente, 404 `CLUB_NOT_FOUND`.
+- **Regla de atención**: un club «pide atención» con al menos 1 artículo en estado `malo` o al menos 3 en `regular`. `regular` y `bad` cuentan **artículos**, no piezas.
+- **Valor estimado por pieza**: `estimated_value` es el valor de **una** pieza (la app muestra «N piezas · valor total»); el valor del club es la suma de `estimated_value × amount` de los artículos activos, como cadena con dos decimales.
+- **Último cambio**: sale de `inventory_history` (un borrado cuenta como cambio), porque `club_inventory.modified_at` no se actualiza.
+- Los `viewer.can_*` son verdaderos solo con un permiso GLOBAL (rama de territorio): `admin` y `super-admin` los tres, `assistant-admin` crear y editar, los roles territoriales ninguno; un cargo de club no los enciende.
+
 ### Contrato de instancia de club
 
 Aunque el path historico conserva el nombre `:clubId`, los endpoints `GET/POST /api/v1/inventory/clubs/:clubId/inventory` reciben el identificador de la instancia/seccion operativa (`club_sections.club_section_id`). Los registros creados se persisten en `club_inventory.club_section_id` y el listado filtra por ese mismo campo.
@@ -105,7 +133,7 @@ Aunque el path historico conserva el nombre `:clubId`, los endpoints `GET/POST /
 3. Los items deben poder actualizarse para reflejar cambios de descripcion, cantidad, categoria, condicion o datos de control
 4. Los items deben poder darse de baja mediante desactivacion logica del registro operativo
 5. Las categorias de inventario deben ser un catalogo compartido y gestionable
-6. El panel admin debe ofrecer gestion de inventario por club
+6. El panel admin debe ofrecer lectura del inventario de los clubes del territorio (resumen y detalle por club) y, a Administración, su gestion
 7. El sistema debe permitir consultar items individuales con todo su detalle
 8. El sistema debe exponer historial de cambios para auditoria basica por item
 9. Cada item puede adjuntar de 1 a 3 fotos de evidencia del articulo; la app exige al menos una foto al crear un nuevo registro
