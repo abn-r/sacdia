@@ -2,7 +2,7 @@
 
 Generado: 2026-03-14
 Fuente: Reality Matrix + Canon verification
-**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-09 hay seguimientos abiertos de seguridad y producto de Progreso anual e Inicio (H2, H5, H6, H7), en la sección «Inicio y Progreso anual V2: seguimientos (2026-12-09)». El seguimiento de Actividades (A1) se cerró el 2026-12-11 (sacdia-backend #726).
+**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-09 hay seguimientos abiertos de seguridad y producto de Progreso anual e Inicio (H2, H5, H6, H7), en la sección «Inicio y Progreso anual V2: seguimientos (2026-12-09)». El seguimiento de Actividades (A1) se cerró el 2026-12-11 (sacdia-backend #726). Desde 2026-12-11 hay un seguimiento abierto de Seguros (S1), en la sección «Seguros V2: seguimientos (2026-12-11)».
 
 ---
 
@@ -25,6 +25,16 @@ Otros seguimientos de Inicio y Progreso anual:
 - **Recalcular sin capability del backend.** `POST /annual-folders/rankings/recalculate` exige `@GlobalRoles(admin, super-admin)` y el backend no publica una capability para esa ruta; el admin replica la compuerta en la capability de pantalla `recalculate` (`roles: ["admin"]`). Si el rol cambia en el backend, hay que cambiar también el catálogo del admin.
 - **Documento del admin.** `sacdia-admin/CLAUDE.md` todavía dice que `/dashboard/v2` solo redirige al dashboard de operaciones; esa ruta y la capability `v2` ya no existen. No se tocó en este cambio.
 - **Lectura de `scope=all`.** `GET /annual-rankings/territory-summary?scope=all` lee todas las fotos del año; es aceptable a la escala actual (una fila por sección inscrita) y, si crece, se pasa a `groupBy` en SQL.
+
+---
+
+## Seguros V2: seguimientos (2026-12-11)
+
+**Estado: ABIERTA. En `development` (sacdia-backend #727, sacdia-admin #346).** Decisiones de producto de esta fecha, ya aplicadas: el historial de reasignaciones vive en el detalle de club de Seguros; unión, división, `admin` sin Campo y `assistant-admin` leen el precio de cada Campo; los coordinadores de zona y generales no entran a Seguros (pierden `insurance:read`); el panel nunca reasigna; las instrucciones de pago pasan a Órdenes de pago. Lo siguiente no entra en este cambio:
+
+| # | Seguimiento | Estado en el código | Qué falta |
+|---|---|---|---|
+| S1 | Capacidades `create`, `update` y `delete` de `insurance-by-section` | Siguen en el catálogo de pantallas del panel y de la app aunque sus endpoints están retirados (responden 409 `FIELD_PAYMENT_ORDER_LEGACY_DISABLED`) | Quitarlas exige cambiar los dos repos a la vez (admin y app) |
 
 ---
 
