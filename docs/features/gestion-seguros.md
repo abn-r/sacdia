@@ -47,7 +47,8 @@ Ambos con `insurance:read` sobre `club_section`.
 
 ### Retirado
 
-- `POST /users/:memberId/insurance`, `PATCH /insurance/:insuranceId` y `POST /club-sections/:sectionId/insurance/purchases` responden siempre 409 `FIELD_PAYMENT_ORDER_LEGACY_DISABLED`. Ya no hay alta manual (póliza, aseguradora y fechas libres) ni compras por cantidad.
+- `POST /users/:memberId/insurance` y `PATCH /insurance/:insuranceId` responden siempre 409 `FIELD_PAYMENT_ORDER_LEGACY_DISABLED`. Ya no hay alta manual (póliza, aseguradora y fechas libres).
+- Compras por cantidad: las 7 rutas (`/club-sections/:sectionId/insurance/purchases` (`POST` y `GET`) y `/insurance/purchases/:purchaseId` con `/proof`, `/confirm`, `/reject` y `/reverse`) se quitaron con su controlador y su servicio (sacdia-backend #731, 2026-12-14) y responden 404. No quedaba ninguna compra por cantidad en las tres ramas de Neon. Las tablas `insurance_purchases` e `insurance_coverage_slots` se conservan: la aprobación de cada orden de seguro escribe en ellas.
 - Admin: la página «Por vencer» y el formulario/diálogo de alta, edición y borrado de seguros.
 - App: el registro manual de seguros.
 - Las lecturas `GET .../members/insurance`, `GET /users/:memberId/insurance` y `GET /insurance/expiring` siguen en backend.
@@ -68,7 +69,7 @@ Ambos con `insurance:read` sobre `club_section`.
 ### Backend (InsuranceModule)
 - **Controller**: `src/insurance/insurance.controller.ts`; service `src/insurance/insurance.service.ts`; DTOs en `src/insurance/dto/`.
 - **Guards**: `JwtAuthGuard` + `PermissionsGuard`; `GET /api/v1/insurance/expiring` agrega `GlobalRolesGuard`.
-- Alta y edición legacy y compras por cantidad: ver «Retirado». Las lecturas de compras (`GET /club-sections/:sectionId/insurance/purchases` y su detalle) siguen disponibles.
+- Alta y edición legacy y compras por cantidad: ver «Retirado».
 - Config por Campo Local (`insurance:configure`): `GET|POST /insurance/products`, `PATCH /insurance/products/:id`, `GET|POST /insurance/cycles`, `PATCH /insurance/cycles/:id` y, desde Seguros V2, `GET|PUT /insurance/annual-config` (`insurance-annual-config.controller.ts`; el panel solo usa esta última). Director y asistente de campo local y `admin` con Campo Local configuran su propio campo (otro -> 403 `INSURANCE_CONFIG_LOCAL_FIELD_SCOPE_REQUIRED`; en `annual-config`, pedir otro Campo con `?local_field_id=` lo corta antes el guard con 403 `GUARD_CLUB_SCOPE_REQUIRED`); solo `super-admin` sin Campo propio elige con `?local_field_id=`; un `admin` sin Campo recibe 403 y `assistant-admin` no configura (`INSURANCE_CONFIG_ROLE_FORBIDDEN`).
 - El flag `field_payment_orders_v1` ya solo rige camporees; el alta legacy de seguros está bloqueada siempre.
 
@@ -82,8 +83,7 @@ Módulo `src/field-payment-orders/`: emisión con beneficiarios nombrados, PDF c
 2. Capturar `field_payment_order_configs` (banco y/o caja) desde Órdenes de pago > «Instrucciones de pago». Sin config activa el PDF falla con `FIELD_PAYMENT_ORDER_CONFIG_NOT_FOUND`.
 3. Verificar el seed de `field-payment-orders:*` (`prisma/seeds/permissions.seed.sql` + `role-permissions.seed.sql`).
 4. Solo para camporees: agregar el `local_field_id` a `system_config.field_payment_orders_v1`.
-5. Resolver las `insurance_purchases` en `PENDING_CONFIRMATION` heredadas para no dejar compras huérfanas.
-6. Antes de desplegar el backend en cada entorno: normalizar `field_payment_order_lines.purpose_ref_id` de las líneas de seguro al id del año eclesiástico (SQL en sacdia-backend PR #664). Aplicado el 2026-11-17 en development (10 filas), staging y producción (0 filas: aún no había órdenes de seguro).
+5. Antes de desplegar el backend en cada entorno: normalizar `field_payment_order_lines.purpose_ref_id` de las líneas de seguro al id del año eclesiástico (SQL en sacdia-backend PR #664). Aplicado el 2026-11-17 en development (10 filas), staging y producción (0 filas: aún no había órdenes de seguro).
 
 ### Base de datos
 
@@ -91,7 +91,7 @@ Modelo anual (esquema en [SCHEMA-REFERENCE.md](../database/SCHEMA-REFERENCE.md);
 
 - `insurance_products` — un producto por Campo Local; el panel solo maneja uno oculto (`GENERAL` + `FIXED_MONTHS`, «Seguro anual», 12 meses).
 - `insurance_cycle_configs` — precio (`unit_cost`) y `purchase_deadline` por (producto, Campo Local, año eclesiástico, tipo de club). Es lo que escribe `PUT /insurance/annual-config`.
-- `insurance_purchases` — compra confirmada al aprobar una orden (`CONFIRMED`, con `classification` `ORDINARY` | `EXTRAORDINARY` según la fecha límite); el resto es legado de compras por cantidad.
+- `insurance_purchases` — compra confirmada al aprobar una orden (`CONFIRMED`, con `classification` `ORDINARY` | `EXTRAORDINARY` según la fecha límite); no queda ninguna compra por cantidad en las tres ramas de Neon (revisado el 2026-12-14).
 - `insurance_coverage_slots` e `insurance_assignments` — el cupo materializado y la cobertura de cada persona (`ACTIVE`, `valid_until` = fin del año); `insurance_slot_movements` guarda el journal (`REASSIGNED`, etc.).
 - `field_payment_orders`, `field_payment_order_lines`, `field_payment_order_proofs`, `field_payment_order_configs` — la orden, sus beneficiarios, comprobantes e instrucciones de pago (ver [ordenes-de-pago.md](ordenes-de-pago.md)).
 - `insurance_reassignment_requests` — auditoría de reasignaciones (`APPROVED` al ejecutarse directo). No guarda club, sección ni año: el historial por club se reconstruye uniendo por asignación → cupo → sección actual.
@@ -125,4 +125,3 @@ Modelo anual (esquema en [SCHEMA-REFERENCE.md](../database/SCHEMA-REFERENCE.md);
 
 - Sin notificaciones push ni correo de vencimiento o de plazo; solo el pendiente del dashboard.
 - El plan [2026-07-23-insurance-capacity-redesign-design.md](../plans/2026-07-23-insurance-capacity-redesign-design.md) queda superado por el modelo anual donde difiera (cupos libres entre secciones, compras por cantidad, componente de ranking `insurance_purchase_timeliness` sin implementar).
-- Falta decidir el destino de las tablas y endpoints de compras por cantidad (hoy solo lectura funcional).
