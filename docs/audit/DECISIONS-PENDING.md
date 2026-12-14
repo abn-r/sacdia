@@ -30,11 +30,11 @@ Otros seguimientos de Inicio y Progreso anual:
 
 ## Seguros V2: seguimientos (2026-12-11)
 
-**Estado: ABIERTA. En `development` (sacdia-backend #727, sacdia-admin #346).** Decisiones de producto de esta fecha, ya aplicadas: el historial de reasignaciones vive en el detalle de club de Seguros; unión, división, `admin` sin Campo y `assistant-admin` leen el precio de cada Campo; los coordinadores de zona y generales no entran a Seguros (pierden `insurance:read`); el panel nunca reasigna; las instrucciones de pago pasan a Órdenes de pago. Lo siguiente no entra en este cambio:
+**Estado: CERRADA (2026-12-14). En `development` (sacdia-backend #727, sacdia-admin #346; S1: sacdia-app #330, sacdia-admin #348).** Decisiones de producto de esta fecha, ya aplicadas: el historial de reasignaciones vive en el detalle de club de Seguros; unión, división, `admin` sin Campo y `assistant-admin` leen el precio de cada Campo; los coordinadores de zona y generales no entran a Seguros (pierden `insurance:read`); el panel nunca reasigna; las instrucciones de pago pasan a Órdenes de pago. Lo siguiente no entra en este cambio:
 
 | # | Seguimiento | Estado en el código | Qué falta |
 |---|---|---|---|
-| S1 | Capacidades `create`, `update` y `delete` de `insurance-by-section` | Siguen en el catálogo de pantallas del panel y de la app aunque sus endpoints están retirados (responden 409 `FIELD_PAYMENT_ORDER_LEGACY_DISABLED`) | Quitarlas exige cambiar los dos repos a la vez (admin y app) |
+| S1 | Capacidades `create`, `update` y `delete` de `insurance-by-section` | Quitadas del catálogo de pantallas del panel y de la app y del fixture compartido (sacdia-app #330, sacdia-admin #348): sus endpoints están retirados (409 `FIELD_PAYMENT_ORDER_LEGACY_DISABLED`). `insurance-by-section` queda sin capabilities; la vista sigue con `insurance:read` | Nada |
 
 ---
 
