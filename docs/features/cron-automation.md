@@ -52,6 +52,9 @@ Varios jobs están gobernados por `system_config` o feature flags (ver «Feature
 > [!NOTE]
 > La Fase 4 de perfiles familiares (backend #654) añadió el job 22, `family-majority-release` (ver su detalle): son 22 jobs en el registro y 9 los que notifican.
 
+> [!NOTE]
+> **Seguros 2026-12-14 (sacdia-backend #732, sacdia-app #331)**: se añadió el job 23, `insurance-deadline-reminder` (ver su detalle). Los totales de esta página no se recontaron: el registro de `development` ya tenía 24 entradas `jobName` antes de este cambio y ahora tiene 25.
+
 Los 22 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron-jobs/cron-job.registry.ts` (un spec escanea las fuentes y falla si un `@Cron` aparece o desaparece sin entrada). La columna «Job» muestra el nombre de `cron_run_log.job_name` (`jobName` del registro). «Notifica» marca los jobs que envían **avisos reales** (push, bandeja o correo) a personas.
 
 | # | Job (`job_name`) | Cron | Frecuencia efectiva | Módulo | Notifica | Candado (TTL) |
@@ -78,6 +81,7 @@ Los 22 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron
 | 20 | Family age transitions (`family-age-transitions`) | `0 14 * * *` | diario 14:00 UTC | `guardianships` | Sí (push + bandeja a tutores) | `cron:` · 23 h |
 | 21 | Finance month-end reminder (`finance-month-end-reminder`) | `0 10 25 * *` | día 25 del mes, 10:00 America/Mexico_City | `finances` | Sí (push + bandeja a tesorería y dirección) | `cron:` · 23 h solo sin Redis |
 | 22 | Family majority release (`family-majority-release`) | `30 9 * * *` | diario 09:30 UTC | `guardianships` | Sí (push + bandeja, correo si hay; a la persona, a tutores verificados y a directores de custodia) | `cron:family-majority-release` · 23 h |
+| 23 | Insurance deadline reminder (`insurance-deadline-reminder`) | `0 * * * *` | cada hora UTC; envía a las 10:00 en la zona horaria de cada ciclo | `insurance` | Sí (push + bandeja a la directiva de la sección; resumen a director-lf y assistant-lf) | `cron:` · 55 min solo sin Redis |
 
 Notas del inventario:
 
@@ -386,6 +390,19 @@ Notas del inventario:
 - **Notifica**: sí. Orígenes `family:majority:*`, obligatorios (no silenciables), y correo cuando hay dirección (`EMAIL_ENABLED=false` lo omite sin fallar).
 - **Dry run**: `scripts/family-profiles/majority-release-dry-run.ts` arranca el contexto de Nest y corre el job con `dryRun` (cuenta por paso y por país, solo UUID; `--only <uuid>`, `--list`; se niega con `NODE_ENV=production` sin `--allow-production`). Ver DEPLOYMENT-GUIDE §0.6 para el flujo de la bandeja; se ejecuta con `pnpm family:majority-release-dry-run` (`ts-node`, no `tsx`).
 - **Panel**: aparece en `/dashboard/system/jobs` con la etiqueta «Liberación por mayoría de edad»; se puede ejecutar ahora (con la confirmación habitual). **No es una simulación**: si la bandera está encendida y no hay dry run, libera y avisa de verdad.
+
+### 23. Insurance deadline reminder
+
+- **Archivo**: `sacdia-backend/src/insurance/insurance-deadline-reminder.service.ts`
+- **Método**: `handleDeadlineReminders()` (lógica en `runDeadlineReminders(at)`)
+- **Clase**: `InsuranceDeadlineReminderService`
+- **Cron**: `0 * * * *`, UTC. Cada ciclo activo del año vigente (con producto activo; el primero por id de cada Campo Local y tipo de club, como el resumen de la sección) se evalúa a las 10:00 en su `timezone` (Ciudad de México si no es válida).
+- **Propósito**: avisos de la fecha límite de compra de seguros a 30 y 7 días, el día del plazo y el día siguiente; ver [gestion-seguros.md](gestion-seguros.md#avisos-de-plazo).
+- **Entidades mutadas**: ninguna propia; las notificaciones escriben `notification_logs` y `notification_deliveries`.
+- **Side-effects**: con Redis encola un job BullMQ (`insurance-deadline-reminder.hourly`, 3 intentos, backoff desde 1 min, `jobId` `insurance-deadline-reminder-<hora UTC>`). El job lleva el instante del disparo, así que un reintento evalúa la misma hora. Sin Redis corre en línea bajo el lock `cron:insurance-deadline-reminder` (TTL 55 min) y sin reintento.
+- **Idempotencia**: se omite la sección (o persona del Campo Local) que ya tiene un `notification_logs` de la misma fuente desde 40 días antes del plazo.
+- **Condiciones skip**: no son las 10:00 locales del ciclo o no toca ningún momento; la sección no tiene miembros sin seguro; ya recibió ese aviso; el usuario apagó la categoría de recordatorios.
+- **Ejecutar ahora** fuera de las 10:00 locales no envía nada.
 
 ## Política común canonizada
 

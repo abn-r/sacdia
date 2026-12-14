@@ -45,6 +45,19 @@ Ambos con `insurance:read` sobre `club_section`.
 
 `GET /dashboard/pending` agrega, solo para quien tiene `field-payment-orders:create` y si el Campo Local tiene ciclo activo: `uninsured_members` (`count`, `due_date` = `purchase_deadline`, `days_left`; `warning` hasta el plazo inclusive, `urgent` después) y `free_insurance` (`count`, `info`).
 
+### Avisos de plazo
+
+Desde el 2026-12-14 (sacdia-backend #732, sacdia-app #331), el job `insurance-deadline-reminder` avisa por push y bandeja (categoría «Recordatorios», sin correo) de la fecha límite de compra (`purchase_deadline`) de cada ciclo del año eclesiástico vigente. Corre cada hora y envía a las 10:00 en la zona horaria del ciclo.
+
+- **A la sección**: director, secretario, tesorero y secretario-tesorero de cada sección activa del Campo Local y tipo de club del ciclo que tiene miembros sin seguro. Los que están en una orden en proceso no cuentan. Cuatro momentos: 30 días antes, 7 días antes, el día del plazo y el día siguiente (uno solo; después no hay más).
+  - Títulos: «Seguros: faltan 30 días», «Seguros: faltan 7 días», «Seguros: hoy vence el plazo», «Seguros: venció el plazo».
+  - Texto: «Club Orión · Conquistadores tiene 6 miembros sin seguro.» más la fecha límite (30 y 7 días), las coberturas libres para reasignar (solo a 7 días y si hay), «Desde mañana, las compras serán extraordinarias.» (el día) o «Las compras ahora son extraordinarias.» (el día siguiente).
+  - Fuente `insurance:deadline_reminder:d30|d7|d0|after`; datos `{ type: 'insurance_deadline_reminder', club_section_id, year, moment }`. En la app abre Seguros de la sección activa (push y bandeja), salvo actuando por un menor o con cuenta limitada.
+- **Al Campo Local**: a 7 días, un resumen a cada `director-lf` y `assistant-lf` de ese campo: «Seguros del campo: faltan 7 días» con secciones y miembros sin seguro. Fuente `insurance:deadline_summary`; datos `{ type: 'insurance_deadline_summary', local_field_id, year }`. En la app abre el detalle del aviso; el desglose por club está en el panel (Seguros › Cobertura por club).
+- **Sin repetir**: se omite la sección o persona que ya tiene un `notification_logs` de la misma fuente desde 40 días antes del plazo.
+- Todas las coberturas vencen juntas al cerrar el año eclesiástico, así que no hay aviso de vencimiento por cobertura.
+- Detalle del job en [cron-automation.md](cron-automation.md).
+
 ### Retirado
 
 - `POST /users/:memberId/insurance` y `PATCH /insurance/:insuranceId` responden siempre 409 `FIELD_PAYMENT_ORDER_LEGACY_DISABLED`. Ya no hay alta manual (póliza, aseguradora y fechas libres).
@@ -123,5 +136,4 @@ Modelo anual (esquema en [SCHEMA-REFERENCE.md](../database/SCHEMA-REFERENCE.md);
 
 ## Gaps y pendientes
 
-- Sin notificaciones push ni correo de vencimiento o de plazo; solo el pendiente del dashboard.
 - El plan [2026-07-23-insurance-capacity-redesign-design.md](../plans/2026-07-23-insurance-capacity-redesign-design.md) queda superado por el modelo anual donde difiera (cupos libres entre secciones, compras por cantidad, componente de ranking `insurance_purchase_timeliness` sin implementar).
