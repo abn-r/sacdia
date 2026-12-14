@@ -2,13 +2,13 @@
 
 **Estado**: IMPLEMENTADO
 
-<!-- VERIFICADO contra código 2026-10-21 (rama feat/admin-run-cron-now de sacdia-backend): los 22 @Cron de src/ están listados en `src/admin/cron-jobs/cron-job.registry.ts` y en el inventario de abajo. ScheduleModule registrado en app.module.ts. El job 11 (year-cut) ya no activa CRA designated ni crea member active; ledger/SQL anual no declarado aplicado a Neon. La mayoría opera en UTC; monthly report reminders opera en America/Mexico_City por ser comunicación de calendario local; cron-alert-check y fcm-tokens-stale-cleanup no declaran zona horaria. -->
+<!-- Actualizado 2026-12-14: job 23 `ecclesiastical-year-close` (cierre automático del año, sacdia-backend #733); jobs 5 y 6 pasan a la zona eclesiástica. VERIFICADO contra código 2026-10-21 (rama feat/admin-run-cron-now de sacdia-backend): los 23 @Cron de src/ están listados en `src/admin/cron-jobs/cron-job.registry.ts` y en el inventario de abajo. ScheduleModule registrado en app.module.ts. El job 11 (year-cut) ya no activa CRA designated ni crea member active; ledger/SQL anual no declarado aplicado a Neon. La mayoría opera en UTC; monthly report reminders opera en America/Mexico_City por ser comunicación de calendario local; cron-alert-check y fcm-tokens-stale-cleanup no declaran zona horaria. -->
 
 ## Descripción de dominio
 
 El backend SACDIA ejecuta jobs programados que automatizan flujos institucionales recurrentes: generación de reportes mensuales, recordatorios de reportes mensuales, cierre financiero, cálculo de rankings anuales, evaluación de miembro del mes, recordatorios de actividades, expiración de solicitudes, cleanup de tokens/sesiones y limpieza de exportes vencidos, informes trimestrales y anuales, corte del año eclesiástico, alertas por jobs fallidos, recordatorios de autorización de investidura y los ciclos de edad y tutor de los perfiles familiares. En total son **21 jobs** `@Cron` (ver «Inventario de jobs»).
 
-La mayoría de los jobs operan en **UTC** (ver «Política común canonizada»); los recordatorios de reportes mensuales operan en `America/Mexico_City` porque son mensajes de calendario local para usuarios. Dos jobs (`cron-alert-check` y `fcm-tokens-stale-cleanup`) no declaran zona horaria y usan la del proceso. Son **idempotentes por diseño** (usan locks distribuidos o verificaciones de estado previo; algunos solo dependen de la verificación de estado) y siguen un patrón **fire-and-forget** desde el scheduler — fallos dentro de un job no detienen el resto del pipeline ni propagan excepciones al caller original del endpoint que disparó el flujo.
+La mayoría de los jobs operan en **UTC** (ver «Política común canonizada»); los recordatorios de reportes mensuales, Miembro del mes, el cierre financiero mensual y el cierre de año operan en `America/Mexico_City` (la zona eclesiástica, `ECCLESIASTICAL_YEAR_TIMEZONE`) porque son hechos de calendario local. Dos jobs (`cron-alert-check` y `fcm-tokens-stale-cleanup`) no declaran zona horaria y usan la del proceso. Son **idempotentes por diseño** (usan locks distribuidos o verificaciones de estado previo; algunos solo dependen de la verificación de estado) y siguen un patrón **fire-and-forget** desde el scheduler — fallos dentro de un job no detienen el resto del pipeline ni propagan excepciones al caller original del endpoint que disparó el flujo.
 
 Varios jobs están gobernados por `system_config` o feature flags (ver «Feature flags / system_config») para habilitar/deshabilitar por ambiente sin redeploy.
 
@@ -17,7 +17,7 @@ Varios jobs están gobernados por `system_config` o feature flags (ver «Feature
 ### Infraestructura
 
 - **Módulo NestJS**: `ScheduleModule.forRoot()` registrado en `sacdia-backend/src/app.module.ts:75`.
-- **Timezone**: UTC explícito (`timeZone: 'UTC'`) en 18 de los 22 jobs. Excepciones: `monthly-reports-reminders` y `finance-month-end-reminder` usan `{ timeZone: 'America/Mexico_City' }`; `cron-alert-check` y `fcm-tokens-stale-cleanup` no pasan `timeZone` y corren en la zona del proceso del servidor.
+- **Timezone**: UTC explícito (`timeZone: 'UTC'`) en 16 de los 23 jobs. Excepciones: `monthly-reports-reminders`, `finance-month-end-reminder`, `member-of-month-auto-evaluate`, `finance-period-closing` y `ecclesiastical-year-close` usan `{ timeZone: 'America/Mexico_City' }`; `cron-alert-check` y `fcm-tokens-stale-cleanup` no pasan `timeZone` y corren en la zona del proceso del servidor.
 - **Locks distribuidos**: 11 jobs toman un lock en Redis (`DistributedLockService.tryAcquire`) para evitar ejecución concurrente entre múltiples instancias (ver cada job para clave y TTL). Siete jobs (4, 5, 9, 10, 12, 16 y 17) toman el candado de corrida compartido `cron-run:<job>` (sección «Candado de corrida compartido»). `rankings-recalculate` y `finance-period-closing` no tienen candado a nivel del `@Cron`: el primero usa un lock por año dentro del recálculo y el segundo depende de su idempotencia y de la cola BullMQ.
 - **Logging**: estructurado vía `Logger` de NestJS; fallos por entidad se loguean y continúan con el siguiente elemento del batch.
 - **Los `@Cron` corren dentro del proceso de la API.** `ScheduleModule` vive en el mismo proceso NestJS: si el servicio está dormido, **ningún cron corre**. El servicio `development` ("API Sacdia", plan Free de Render) se suspende tras unos 15 minutos sin tráfico y la primera petición paga un arranque en frío (en la observación del 2026-10-21, unos 24 s); todas las entradas de `cron_run_log` se detuvieron desde el 2026-10-20 20:30 UTC hasta que se despertó el servicio. Afecta a **todos** los jobs (purgas, recordatorios, vencimientos, barridos). Decisión del 2026-10-21: se deja así en desarrollo; **producción necesita un plan de pago siempre encendido** (ver `docs/deployment/DEPLOYMENT-GUIDE.md`, §0.6, punto 10). No confíes en la hora de un cron en `development`: consulta `cron_run_log` y, si necesitas que corra uno, usa «Ejecutar ahora» (ver «Observabilidad admin»). Alternativas descartadas por ahora, si algún día hiciera falta fiabilidad en desarrollo: un ping externo de keep-alive, o mover los crones a Render Cron Jobs o GitHub Actions que llamen a endpoints internos protegidos.
@@ -50,18 +50,18 @@ Varios jobs están gobernados por `system_config` o feature flags (ver «Feature
 ### Inventario de jobs
 
 > [!NOTE]
-> La Fase 4 de perfiles familiares (backend #654) añadió el job 22, `family-majority-release` (ver su detalle): son 22 jobs en el registro y 9 los que notifican.
+> La Fase 4 de perfiles familiares (backend #654) añadió el job 22, `family-majority-release` (ver su detalle): son 22 jobs en el registro y 9 los que notifican. El cierre automático del año (job 23, backend #733) los deja en 23 jobs, y 10 notifican.
 
-Los 22 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron-jobs/cron-job.registry.ts` (un spec escanea las fuentes y falla si un `@Cron` aparece o desaparece sin entrada). La columna «Job» muestra el nombre de `cron_run_log.job_name` (`jobName` del registro). «Notifica» marca los jobs que envían **avisos reales** (push, bandeja o correo) a personas.
+Los 23 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron-jobs/cron-job.registry.ts` (un spec escanea las fuentes y falla si un `@Cron` aparece o desaparece sin entrada). La columna «Job» muestra el nombre de `cron_run_log.job_name` (`jobName` del registro). «Notifica» marca los jobs que envían **avisos reales** (push, bandeja o correo) a personas.
 
 | # | Job (`job_name`) | Cron | Frecuencia efectiva | Módulo | Notifica | Candado (TTL) |
 |---|------------------|------|---------------------|--------|----------|---------------|
 | 1 | Monthly reports auto-generate (`monthly-reports-auto-generate`) | `0 23 * * *` | diario 23:00 UTC | `monthly-reports` | No | `cron:` · 23 h |
-| 2 | Monthly reports reminders (`monthly-reports-reminders`) | `0 9 * * *` | diario 09:00 America/Mexico_City, emite solo dias 27/1/4/5/6 | `monthly-reports` | Sí (push) | `cron:` · 23 h |
+| 2 | Monthly reports reminders (`monthly-reports-reminders`) | `0 9 * * *` | diario 09:00 America/Mexico_City, emite solo dias 27/1/4/5/6 (mes normal) o E-4 y E (mes de cierre) | `monthly-reports` | Sí (push) | `cron:` · 23 h |
 | 3 | Nightly rankings recalculation (`rankings-recalculate`) | `0 2 * * *` | diario 02:00 UTC | `annual-folders` | No | Por año, dentro del recálculo (10 min) |
 | 4 | Data export cleanup (`data-export-cleanup`) | `0 4 * * *` | diario 04:00 UTC | `data-export` | No | `cron-run:` · 30 min |
-| 5 | Member of the month auto-evaluate (`member-of-month-auto-evaluate`) | `5 0 1 * *` | día 1 del mes, 00:05 UTC | `member-of-month` | Sí (push/bandeja a ganadores y directores) | `cron-run:` · 15 min |
-| 6 | Finance period closing (`finance-period-closing`) | `0 0 1 * *` | día 1 del mes, 00:00 UTC | `finances` | No | Ninguno (verifica estado previo) |
+| 5 | Member of the month auto-evaluate (`member-of-month-auto-evaluate`) | `5 0 1-3 * *` | días 1 a 3 del mes, 00:05 America/Mexico_City (retomable) | `member-of-month` | Sí (push/bandeja a ganadores y directores) | `cron-run:` · 15 min |
+| 6 | Finance period closing (`finance-period-closing`) | `0 0 1 * *` | día 1 del mes, 00:00 America/Mexico_City | `finances` | No | Ninguno (verifica estado previo) |
 | 7 | Activity reminders (`activities-reminder`) | `*/15 * * * *` | cada 15 minutos UTC | `activities` | Sí (push) | `cron:` · 14 min |
 | 8 | Membership requests expiry (`membership-requests-expiry`) | `3 * * * *` | cada hora en el minuto :03 UTC | `membership-requests` | No | `cron:` · 55 min |
 | 9 | Cleanup expired sessions/tokens (`cleanup-expired-records`) | `EVERY_6_HOURS` (`0 */6 * * *`) | cada 6 horas UTC | `common` | No | `cron-run:` · 10 min |
@@ -78,6 +78,7 @@ Los 22 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron
 | 20 | Family age transitions (`family-age-transitions`) | `0 14 * * *` | diario 14:00 UTC | `guardianships` | Sí (push + bandeja a tutores) | `cron:` · 23 h |
 | 21 | Finance month-end reminder (`finance-month-end-reminder`) | `0 10 25 * *` | día 25 del mes, 10:00 America/Mexico_City | `finances` | Sí (push + bandeja a tesorería y dirección) | `cron:` · 23 h solo sin Redis |
 | 22 | Family majority release (`family-majority-release`) | `30 9 * * *` | diario 09:30 UTC | `guardianships` | Sí (push + bandeja, correo si hay; a la persona, a tutores verificados y a directores de custodia) | `cron:family-majority-release` · 23 h |
+| 23 | **Ecclesiastical year close** (`ecclesiastical-year-close`) | `0 0 * * *` | diario 00:00 America/Mexico_City y al arrancar | `year-end` | Sí, condicional (avisos a 30 y 7 días, resultado del cierre; ver su detalle) | `cron:ecclesiastical-year-close` · 23 h |
 
 Notas del inventario:
 
@@ -94,6 +95,7 @@ Notas del inventario:
 - **Método**: `handleAutoGenerate()` (lógica en `MonthlyReportsService.runAutoGeneration()`)
 - **Clase**: `MonthlyReportsCronService`
 - **Propósito**: Cuando la feature flag `reports.auto_generate_enabled` está activa, **concilia a diario todos los periodos vencidos** de los enrollments activos: genera los informes mensuales que faltan y los borradores cuyo corte ya pasó. El corte de cada periodo es el día `reports.auto_generate_day` (entero 1–28, default 5; si el valor es inválido se usa 5) del mes siguiente a las 23:00 UTC. Ya no depende de que el cron corra justo ese día.
+- **Mes de cierre del año**: `runAutoGeneration` lo omite (`lastCutMonth`); lo entrega el cierre de año (job 23) el día E+1.
 - **Entidades mutadas**: `monthly_reports` (getOrCreateDraft → generate), snapshots asociados.
 - **Side-effects**: con Redis encola un job BullMQ (`BackgroundJobName.MONTHLY_REPORTS_AUTO_GENERATE`, 5 intentos con backoff exponencial desde 1 min) y la fila de `cron_run_log` la escribe el worker; sin Redis ejecuta en línea y sin reintento. Logs por enrollment; procesamiento en batches.
 - **Lock**: Redis `cron:monthly-reports-auto-generate`, TTL 23 h; se libera justo después de encolar (evita doble encolado entre instancias, no cubre la ejecución del worker).
@@ -111,12 +113,11 @@ Notas del inventario:
 - **Método**: `handleReminderNotifications()` (lógica en `MonthlyReportsService.runReminderNotifications()`)
 - **Clase**: `MonthlyReportsReminderCronService`
 - **Propósito**: Notificar a director y secretario de cada sección activa sobre la captura/cierre/disponibilidad del informe mensual.
-- **Calendario funcional**:
-  - día 27: registrar avances del mes actual;
-  - día 1: quedan 5 días para cerrar el informe del mes anterior;
-  - día 4: último recordatorio;
-  - día 5: registro cerrado;
-  - día 6: informe generado/disponible, solo si el informe existe en estado `generated` o `submitted`.
+- **Calendario funcional** (`resolveReminderSchedule(date, years)`):
+  - meses normales: día 27 (`capture_reminder`: registrar avances) y días 1, 4, 5 y 6 del mes siguiente (`five_days_left`, `one_day_left`, `closed`, `generated`; el del día 6 solo si el informe existe en `generated` o `submitted`);
+  - mes de cierre del año (el que contiene E): `closing_five_days_left` en E-4 y `closing_last_day` en E; los días 27/1/4/5/6 se suprimen para ese mes;
+  - `closing_delivered` (E+1) lo envía el cierre de año, no este cron;
+  - textos en `notifications.monthly_reports_reminder.*` (es, en, fr, pt-BR), enviados en español.
 - **Destinatarios**: roles de club `director`, `secretary` y `secretary-treasurer`; no incluye subdirector.
 - **Side-effects**: `NotificationsService.sendToSectionRole()` con source `monthly_reports:reminder` y categoría móvil `reminders`.
 - **Condiciones skip**:
@@ -157,10 +158,10 @@ Notas del inventario:
 - **Método**: `handleAutoEvaluate()`
 - **Clase**: `MemberOfMonthCronService`
 - **Candado**: `cron-run:member-of-month-auto-evaluate` (TTL 15 min).
-- **Propósito**: Evalúa el "miembro del mes" del mes anterior para cada sección activa. Procesa en lotes de 10 con timeout de 5 minutos. El offset `5 0 1 * *` (00:05) evita race conditions contra jobs de midnight.
-- **Entidades mutadas**: `member_of_month` y agregados de scoring (vía `memberOfMonthService.runEvaluation`).
+- **Propósito**: Evalúa el "miembro del mes" del mes anterior (calculado en la zona eclesiástica) para cada sección que operó ese mes y aún no tiene fila en `member_of_month_evaluations` (`findSectionsToEvaluate`). Corre `5 0 1-3 * *` en `America/Mexico_City`, así que es retomable los días 1 a 3. Procesa en lotes de 10 con timeout de 5 minutos. **No hace nada si el mes anterior es el mes de cierre de un año**: lo evalúa el cierre de año (`source = 'year_end'`).
+- **Entidades mutadas**: `member_of_month`, `member_of_month_evaluations` y agregados de scoring (vía `memberOfMonthService.runEvaluation`).
 - **Side-effects**: logs por sección (éxito/fallo); **notifica**: por cada sección evaluada, `MemberOfMonthService` avisa a cada ganador (fuente `units:member_of_month`) y a los directores, subdirectores y `directora` de la sección (fuente `units:member_of_month_director`), solo si son destinatarios de datos de club alcanzables; es no bloqueante (ver `docs/features/member-of-month.md`).
-- **Condiciones skip**: no-op si no hay secciones activas; timeout de 5 min por lote (continúa en siguiente ejecución mensual).
+- **Condiciones skip**: no-op si no hay secciones por evaluar o si el mes anterior es un mes de cierre; timeout de 5 min por lote (continúa en siguiente ejecución mensual).
 - **Re-ejecución del mes**: los ganadores ya notificados ese mes conservan `notified: true` y no se les notifica de nuevo; tampoco a los directores si ya se notificó a todos. Los eventos de logro se vuelven a emitir (su idempotencia no está verificada).
 
 ### 6. Finance period closing
@@ -168,11 +169,11 @@ Notas del inventario:
 - **Archivo**: `sacdia-backend/src/finances/finance-period.service.ts`
 - **Método**: `handleMonthlyClosing()`
 - **Clase**: `FinancePeriodService`
-- **Propósito**: Cierra el período financiero del **mes calendario anterior en UTC** para todos los clubs activos. El cron corre `0 0 1 * *` UTC; `previousUtcMonth()` usa `getUTCMonth`/`getUTCFullYear` para no cerrar el mes -2 en zonas UTC-oeste (p. ej. México). Crea o deja intacto `finance_period_closings` con breakdown por categoría y sección.
+- **Propósito**: Cierra el período financiero del **mes anterior en la zona eclesiástica** para todos los clubs activos. El cron corre `0 0 1 * *` en `America/Mexico_City`, así que a las 00:00 del día 1 en México ya es el mes siguiente y un movimiento del último día queda dentro del mes cerrado. **Omite el mes de cierre del año**: lo cierra el paso `finance_period` del cierre de año (job 23). Crea o deja intacto `finance_period_closings` con breakdown por categoría y sección.
 - **Entidades mutadas**: `finance_period_closings` (create por club). Solo lectura de `finances`, `club_sections`, `finances_categories`.
 - **Side-effects**: con Redis encola un job BullMQ (5 intentos, backoff exponencial desde 1 min); sin Redis cierra en línea sin reintento. Logs por club; batch de 50 clubs por iteración. Sin lock a nivel del `@Cron`.
 - **Condiciones skip**: skip si ya existe closing para `(club_id, year, month)`; errores por club se loguean y continúan batch.
-- **Rebuild**: `tsx scripts/rebuild-finance-period-closings.ts --apply` regenera meses ya cerrados del año eclesiástico activo con `closed_at` = 00:00 UTC del día 1 del mes siguiente (el instante en que el cron UTC debió correr).
+- **Rebuild**: `tsx scripts/rebuild-finance-period-closings.ts --apply` regenera meses ya cerrados del año eclesiástico activo con `closed_at` = 00:00 del día 1 del mes siguiente (el instante en que el cron debió correr; los cierres anteriores a 2026-12-14 se hicieron en UTC).
 
 ### 21. Finance month-end reminder
 
@@ -301,6 +302,7 @@ Notas del inventario:
 - **Cron**: `0 3 * * *`, zona `UTC` (diario, 03:00).
 - **Lock**: Redis `cron:quarterly-reports-auto-generate`, TTL 23 h.
 - **Propósito** congela los informes trimestrales de todos los trimestres que terminaron hace más de `reports.periodic_freeze_grace_days` días (15 por defecto), vía `QuarterlyReportsService.freezeDueReports()`. Catch-up diario idempotente con el mismo alcance que el anual (desde el inicio del año eclesiástico anterior, `America/Mexico_City`, secciones que deben un informe en serie, omite finalizados). Genera y congela un informe por sección, no por club (backend #716, 2026-12-07). Antes generaba el trimestre recién terminado el día 1 de enero, abril, julio y octubre.
+- **Refresco de borradores**: además de congelar, `QuarterlyReportsService.refreshOpenDrafts()` recalcula cada noche los borradores abiertos (los `GET` ya no recalculan); el log reporta «drafts refreshed».
 - **Flag**: `reports.quarterly_auto_generate_enabled` debe ser `true` (la migración `20261112120000_periodic_reports_from_monthly` la deja en `true`, aplicada en `development`, `staging` y `production` el 2026-11-12).
 - **Condiciones skip**: lock no adquirido; flag apagado. Los errores fatales se capturan y se loguean.
 - **Notifica**: no.
@@ -387,13 +389,25 @@ Notas del inventario:
 - **Dry run**: `scripts/family-profiles/majority-release-dry-run.ts` arranca el contexto de Nest y corre el job con `dryRun` (cuenta por paso y por país, solo UUID; `--only <uuid>`, `--list`; se niega con `NODE_ENV=production` sin `--allow-production`). Ver DEPLOYMENT-GUIDE §0.6 para el flujo de la bandeja; se ejecuta con `pnpm family:majority-release-dry-run` (`ts-node`, no `tsx`).
 - **Panel**: aparece en `/dashboard/system/jobs` con la etiqueta «Liberación por mayoría de edad»; se puede ejecutar ahora (con la confirmación habitual). **No es una simulación**: si la bandera está encendida y no hay dry run, libera y avisa de verdad.
 
+### 23. Ecclesiastical year close
+
+- **Archivo**: `sacdia-backend/src/year-end/year-end-cron.service.ts`
+- **Cron**: `0 0 * * *`, zona `America/Mexico_City`; además corre en `onModuleInit` (no bloqueante) para recuperar un cierre perdido.
+- **Lock**: Redis `cron:ecclesiastical-year-close`, TTL 23 h. `job_name = ecclesiastical-year-close` en `cron_run_log`; en el registro de «Ejecutar ahora».
+- **Propósito**: avisos previos (30 y 7 días antes de E), cierre de todo año con `end_date < hoy` sin cierre `completed`, reintento 30 días de lo que falló y, si cerró algún año, `YearCutService.applyCut(now)`. Pasos, orden y qué cierra cada uno: [cierre-anual.md](cierre-anual.md).
+- **Entidades mutadas**: `year_end_closures` y, por paso, informes mensuales, trimestrales y anuales, evaluaciones de Miembro del mes, cierres financieros, inscripciones, carpetas, solicitudes, validaciones de clase, seguros, planes de sucesión y el año eclesiástico.
+- **Idempotencia**: cada paso guarda su estado en `year_end_closures.steps` y se retoma desde el primer paso sin completar; 3 intentos por paso y corrida; el paso `commit` es una sola transacción.
+- **Notifica**: sí, una sola vez por aviso (`audit_logs.event_key = year_end:{id}:notice:{key}`): avisos previos a roles de campo local y `missing_next_year` al `super-admin`; al cerrar, `closing_delivered`, comprobantes de seguro cancelados, sucesiones canceladas y `closed_summary`.
+- **Condiciones skip**: lock no adquirido; ningún año vencido.
+- **Interacción**: `year-cut` (06:05 UTC) espera mientras haya un cierre vencido pendiente (`year_end_closing_pending`).
+
 ## Política común canonizada
 
-1. **Timezone**: los jobs operan en UTC, con tres excepciones: `monthly-reports-reminders` (`America/Mexico_City`), y `cron-alert-check` y `fcm-tokens-stale-cleanup` (sin `timeZone`, usan la zona del proceso). La conversión a hora local de lo que se muestra es responsabilidad del cliente; el job 13 convierte por Campo con `local_fields.timezone`.
+1. **Timezone**: los jobs operan en UTC, con estas excepciones en `America/Mexico_City`: `monthly-reports-reminders`, `finance-month-end-reminder`, `member-of-month-auto-evaluate`, `finance-period-closing` y `ecclesiastical-year-close`; y y `cron-alert-check` y `fcm-tokens-stale-cleanup` (sin `timeZone`, usan la zona del proceso). La conversión a hora local de lo que se muestra es responsabilidad del cliente; el job 13 convierte por Campo con `local_fields.timezone`.
 2. **Idempotencia**: cada job debe ser seguro de re-ejecutar. Los mecanismos son lock distribuido en Redis (jobs 1, 2, 7, 8, 11, 13, 14, 15, 18, 19, 20), lock por año dentro del recálculo (job 3), candado de corrida compartido `cron-run:<job>` (jobs 4, 5, 9, 10, 12, 16, 17), verificación de estado previo (jobs 4, 5, 6, 12, 16), `deleteMany` con condición temporal (jobs 9, 10, 17) y ledger `club_year_transitions` + lock de transacción por club (job 11).
 3. **Fire-and-forget**: fallos dentro de un job no deben propagarse fuera del job. Los errores se loguean con contexto suficiente para diagnóstico posterior. Los jobs 18, 19 y 20 marcan la corrida como `failed` si algún elemento falla, para que `cron_run_log` y `cron-alert-check` lo reporten, y reintentan en la siguiente corrida.
 4. **Batching**: jobs con alcance masivo (jobs 1, 5, 6, 18, 19, 20) procesan en lotes con timeout propio o tamaño fijo. El batch siguiente se recupera en la próxima ejecución programada.
-5. **Logging estructurado**: los jobs críticos (jobs 1, 2, 3, 4, 8) emiten logs con métricas contables (procesados, omitidos, fallidos). 19 de los 22 jobs persisten además cada corrida en `cron_run_log` (ver «Observabilidad admin»).
+5. **Logging estructurado**: los jobs críticos (jobs 1, 2, 3, 4, 8) emiten logs con métricas contables (procesados, omitidos, fallidos). 20 de los 23 jobs persisten además cada corrida en `cron_run_log` (ver «Observabilidad admin»).
 
 ## Feature flags / system_config
 
@@ -412,6 +426,7 @@ Notas del inventario:
 | 15. quarterly-reports-auto-generate | `reports.periodic_freeze_grace_days` | `15` (la misma clave que el job 14) |
 | 20. family-age-transitions | flag de familia `FAMILY_TEEN_LOGIN_ENABLED` (solo el aviso del cumpleaños 13; el barrido de dispositivos no depende de él) | ver `FamilyFeatureFlagsService` |
 | 22. family-majority-release | variables de entorno `FAMILY_MAJORITY_RELEASE_ENABLED` (todo el job) y `FAMILY_MAJORITY_RELEASE_DRY_RUN` (solo calcula y registra); se leen al arrancar, así que cambiarlas exige reiniciar. No viven en `system_config` | ambas `false` |
+| 23. ecclesiastical-year-close | ninguna: no hay flag; el job cierra todo año vencido | siempre activo |
 
 El resto de jobs no tiene feature flag; están siempre activos una vez `ScheduleModule` arranca.
 
@@ -459,7 +474,7 @@ El admin tiene dos superficies complementarias de observabilidad: BullMQ (colas)
 
 - Tabla: `cron_run_log` (`sacdia-backend/prisma/schema.prisma`). Migración manual: `prisma/migrations/20260422000000_add_cron_run_log/migration.sql`.
 - Helper reusable: `CronRunLogger` en `sacdia-backend/src/common/services/cron-run-logger.service.ts` con métodos `track(jobName, fn, meta?)` y `trackSkipped(jobName, reason?)`. Exportado desde `CommonModule` (global).
-- Instrumentación: 19 de los 22 `@Cron` envuelven su lógica en `cronLogger.track(...)` retornando `{ itemsProcessed: number }` donde aplique (en los jobs 1, 3, 6 y 21 la llamada ocurre en el worker de BullMQ cuando hay Redis). No registran corrida `cron-alert-check`, `fcm-tokens-stale-cleanup` e `investiture-achievement-intent`.
+- Instrumentación: 20 de los 23 `@Cron` envuelven su lógica en `cronLogger.track(...)` retornando `{ itemsProcessed: number }` donde aplique (en los jobs 1, 3, 6 y 21 la llamada ocurre en el worker de BullMQ cuando hay Redis). No registran corrida `cron-alert-check`, `fcm-tokens-stale-cleanup` e `investiture-achievement-intent`.
 - Naming canónico de jobs (columna `job_name`):
   - `monthly-reports-auto-generate`
   - `monthly-reports-reminders`
@@ -472,6 +487,7 @@ El admin tiene dos superficies complementarias de observabilidad: BullMQ (colas)
   - `cleanup-expired-records`
   - `fcm-tokens-cleanup`
   - `ecclesiastical-year-cut`
+  - `ecclesiastical-year-close`
   - `investiture-authorization-reminders`
   - `annual-reports-auto-generate`
   - `quarterly-reports-auto-generate`
@@ -498,10 +514,10 @@ El admin tiene dos superficies complementarias de observabilidad: BullMQ (colas)
 **Estado**: IMPLEMENTADO en las ramas `feat/admin-run-cron-now` de sacdia-backend (commits `2bacda55` y `bb57a925`) y sacdia-admin (commits `34d9e4e`, `ac40318`, `1c21151` y `5026a0a`), **mergeadas en `development` el 2026-10-21** (PR #535 de sacdia-backend y PR #247 de sacdia-admin). Contrato y errores completos en `docs/api/ENDPOINTS-LIVE-REFERENCE.md`, «Jobs programados bajo demanda».
 
 - **Para qué.** Con el servicio de `development` dormido los crones no corren (ver «Infraestructura»). Un super-admin puede ejecutar un job a mano; es la forma de correrlos en desarrollo.
-- **API** (solo `super-admin`, 10 por minuto): `GET /api/v1/admin/cron-jobs` (los 22 jobs de la allowlist con su cron de 5 campos, zona horaria y si son ejecutables) y `POST /api/v1/admin/cron-jobs/:jobName/run` (200; espera al job; 404 `CRON_JOB_NOT_FOUND` si no está en la lista). Ejecuta el mismo método que el scheduler, con el **mismo candado** (`cron-run:<job>` en los jobs de «Candado de corrida compartido»; `cron:<job>` en los que tienen candado propio) y la **misma fila** de `cron_run_log`, marcada `metadata.trigger = 'manual'` y `metadata.triggered_by`. Si el job ya corre (por el scheduler u otra ejecución manual), responde `skipped` y deja una fila `skipped`. Los jobs respaldados por BullMQ (`monthly-reports-auto-generate`, `rankings-recalculate`, `finance-period-closing`, `finance-month-end-reminder`) devuelven `enqueued: true` cuando hay Redis y terminan en el worker. Audita `admin.cron_job.run`.
-- **Allowlist.** Los 22 `@Cron` del código, uno por uno (`src/admin/cron-jobs/cron-job.registry.ts`); un spec escanea las fuentes y falla si aparece o desaparece un `@Cron` sin entrada, así que añadir un job obliga a decidir si se expone. El inventario de arriba lista los mismos 22 jobs que la allowlist (antes listaba 12). `fcm-tokens-stale-cleanup` es el `cleanupOldTokens` de `FcmTokensService` (job 17), que compartía nombre de scheduler con `cleanup.service.ts` hasta el renombrado de la rama, y no registra corrida.
-- **Panel**: en `/dashboard/system/jobs`, columna «Acciones» con «Ejecutar ahora» y un `AlertDialog` de confirmación, visible solo para un super-admin y en los 22 jobs del catálogo (todos son ejecutables, `runnable: true`). Muestra la insignia «Manual» y, si `enqueued` es `true`, el aviso «En cola». Si la petición se corta (408, 502 o 504) avisa que la ejecución sigue en el servidor y refresca el historial.
-- **Cuidado: no es una simulación.** Corre la lógica real sobre los datos reales de la base. Los jobs que notifican a personas pueden enviar avisos reales; son los 9 marcados «Sí» en la columna «Notifica» del inventario: `monthly-reports-reminders`, `member-of-month-auto-evaluate`, `activities-reminder`, `investiture-authorization-reminders`, `cron-alert-check`, `pending-teen-guardian`, `family-age-transitions` y, solo si omite un plan de directiva, `ecclesiastical-year-cut`. Los más sensibles son `activities-reminder` (push a las secciones con actividades próximas) y `cron-alert-check` (correo y aviso a los super-admin). Antes de ejecutar un job que notifica, confirma que los destinatarios sean de prueba (lista completa en el contrato).
+- **API** (solo `super-admin`, 10 por minuto): `GET /api/v1/admin/cron-jobs` (los 23 jobs de la allowlist con su cron de 5 campos, zona horaria y si son ejecutables) y `POST /api/v1/admin/cron-jobs/:jobName/run` (200; espera al job; 404 `CRON_JOB_NOT_FOUND` si no está en la lista). Ejecuta el mismo método que el scheduler, con el **mismo candado** (`cron-run:<job>` en los jobs de «Candado de corrida compartido»; `cron:<job>` en los que tienen candado propio) y la **misma fila** de `cron_run_log`, marcada `metadata.trigger = 'manual'` y `metadata.triggered_by`. Si el job ya corre (por el scheduler u otra ejecución manual), responde `skipped` y deja una fila `skipped`. Los jobs respaldados por BullMQ (`monthly-reports-auto-generate`, `rankings-recalculate`, `finance-period-closing`, `finance-month-end-reminder`) devuelven `enqueued: true` cuando hay Redis y terminan en el worker. Audita `admin.cron_job.run`.
+- **Allowlist.** Los 23 `@Cron` del código, uno por uno (`src/admin/cron-jobs/cron-job.registry.ts`); un spec escanea las fuentes y falla si aparece o desaparece un `@Cron` sin entrada, así que añadir un job obliga a decidir si se expone. El inventario de arriba lista los mismos 22 jobs que la allowlist (antes listaba 12). `fcm-tokens-stale-cleanup` es el `cleanupOldTokens` de `FcmTokensService` (job 17), que compartía nombre de scheduler con `cleanup.service.ts` hasta el renombrado de la rama, y no registra corrida.
+- **Panel**: en `/dashboard/system/jobs`, columna «Acciones» con «Ejecutar ahora» y un `AlertDialog` de confirmación, visible solo para un super-admin y en los 23 jobs del catálogo (todos son ejecutables, `runnable: true`). Muestra la insignia «Manual» y, si `enqueued` es `true`, el aviso «En cola». Si la petición se corta (408, 502 o 504) avisa que la ejecución sigue en el servidor y refresca el historial.
+- **Cuidado: no es una simulación.** Corre la lógica real sobre los datos reales de la base. Los jobs que notifican a personas pueden enviar avisos reales; son los 10 marcados «Sí» en la columna «Notifica» del inventario: `monthly-reports-reminders`, `member-of-month-auto-evaluate`, `activities-reminder`, `investiture-authorization-reminders`, `cron-alert-check`, `pending-teen-guardian`, `family-age-transitions` y, solo si omite un plan de directiva, `ecclesiastical-year-cut`, y `ecclesiastical-year-close` (puede enviar los avisos de cierre; forzarlo cierra todo año vencido de verdad). Los más sensibles son `activities-reminder` (push a las secciones con actividades próximas) y `cron-alert-check` (correo y aviso a los super-admin). Antes de ejecutar un job que notifica, confirma que los destinatarios sean de prueba (lista completa en el contrato).
 - **Jobs largos y tiempo de espera HTTP.** La petición dura lo que dure el job. El backend responde 408 a los 30 s por defecto (`REQUEST_TIMEOUT_MS`) y Render puede cortar antes (502/504), pero el trabajo **no se cancela**: sigue en el servidor, mantiene el candado hasta terminar y escribe su fila de `cron_run_log`. Ante un corte no reintentes: revisa el historial.
 
 ### Alerting Sentry

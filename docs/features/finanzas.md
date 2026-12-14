@@ -88,7 +88,7 @@ Las categorias financieras son un catalogo compartido que permite clasificar los
 - **Resumen con saldo acumulado de toda la historia**: reemplaza al saldo arrastrado del ano eclesiastico (ver F1 y F2 abajo)
 - **Doble superficie de lectura**: `GET /clubs/:clubId/finances` resuelve la vista mensual/anual del dashboard y `GET /clubs/:clubId/finances/transactions` cubre busqueda, filtros avanzados y paginacion server-side
 - **Filtrado temporal**: Los filtros por ano/mes se aplican a nivel de query, no como entidades separadas
-- **Ranking anual mide movimientos antes del cierre**: el cierre mensual es automático (cron UTC día 1, 00:00), así que `finance_compliance` ya no puntúa la fecha del cierre. Un mes suma si el club tiene cierre y al menos un movimiento activo, de una sección del club, creado antes de `closed_at`. Puntaje = meses que suman / 12. Los movimientos creados después del cierre (solo admin) no cuentan. El desglose del ranking expone `months_with_movements`, `months_total` y `missed_months` (meses cerrados sin movimiento previo); `deadline_day` desaparece y `ranking.finance_closing_deadline_day` ya no se usa.
+- **Ranking anual mide movimientos antes del cierre**: el cierre mensual es automático (cron día 1, 00:00 `America/Mexico_City`; el mes de cierre del año lo cierra el cierre de año), así que `finance_compliance` ya no puntúa la fecha del cierre. Un mes suma si el club tiene cierre y al menos un movimiento activo, de una sección del club, creado antes de `closed_at`. Puntaje = meses que suman / 12. Los movimientos creados después del cierre (solo admin) no cuentan. El desglose del ranking expone `months_with_movements`, `months_total` y `missed_months` (meses cerrados sin movimiento previo); `deadline_day` desaparece y `ranking.finance_closing_deadline_day` ya no se usa.
 
 ## Decisiones 2026-11-11
 
@@ -132,7 +132,7 @@ Query: `year`, `month`, `club_section_id` (opcional; un miembro de seccion solo 
 
 ### Riesgos conocidos fuera de esta fase
 
-- El cierre mensual corre a las 00:00 UTC del dia 1 (`@Cron('0 0 1 * *')` con `timeZone: 'UTC'`), que en Mexico es la tarde del ultimo dia del mes: un movimiento capturado esa tarde ya cae en un mes cerrado.
+- El cierre mensual corre a las 00:00 del dia 1 en `America/Mexico_City` (`@Cron('0 0 1 * *')` con la zona eclesiástica) y cierra el mes anterior calculado en esa zona: un movimiento capturado el ultimo dia del mes en Mexico todavia entra en el mes que se cierra. Antes corria en UTC y cerraba la tarde del ultimo dia. El mes de cierre del año eclesiástico no lo cierra este cron: lo cierra el paso `finance_period` del cierre de año (ver [cierre-anual.md](cierre-anual.md)).
 - Mover movimientos entre meses cerrados puede cambiar el puntaje anual de finanzas (el puntaje cuenta meses con cierre y al menos un movimiento creado antes de `closed_at`). Pendiente de resolver; no se documenta solucion.
 
 ## Gaps y pendientes
