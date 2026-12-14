@@ -5,7 +5,7 @@
 **Tipo de documento**: runtime canonizado, documented-as-built
 **Ámbito**: reconocimiento institucional mensual del miembro con mayor puntaje dentro de una sección de club, evaluación automática por cron, evaluación manual por director y notificación a ganadores + liderazgo
 
-<!-- VERIFICADO contra código 2026-04-22: member-of-month.controller.ts, member-of-month.service.ts, member-of-month-cron.service.ts, schema Prisma y superficie admin multi-sección cruzados con implementación real. -->
+<!-- VERIFICADO contra código 2026-12-14 (Miembro del mes V2: evaluaciones registradas, cobertura, zona eclesiástica y cierre de año) y 2026-04-22: member-of-month.controller.ts, member-of-month.service.ts, member-of-month-cron.service.ts, schema Prisma y superficie admin multi-sección cruzados con implementación real. -->
 
 ---
 
@@ -55,7 +55,20 @@ Modelo `member_of_month` (`sacdia-backend/prisma/schema.prisma:1469-1484`):
 
 Uniqueness: `(club_section_id, user_id, month, year)`. Índice: `(club_section_id, month, year)`.
 
-El modelo es intencionalmente **plano y minimalista**. No existe `evaluated_by`, `evaluated_at`, ni discriminador manual/auto. La evaluación (automática o manual) es indistinguible a nivel de datos — la autoría queda en logs del servidor.
+`member_of_month` es **plano y minimalista**: no guarda autoría ni origen. Eso vive en la tabla `member_of_month_evaluations` (migración `20261214121000_member_of_month_evaluations`):
+
+| Campo | Tipo | Nota |
+|-------|------|------|
+| `id` | `int` (PK) | |
+| `club_section_id` | `int` | FK a `club_sections` |
+| `year`, `month` | `int` | |
+| `evaluated_at` | `timestamptz` | |
+| `source` | `text` | `auto`, `manual` o `year_end` |
+| `evaluated_by` | `uuid` | nulo en `auto` y `year_end` |
+| `winners_count` | `int` | 0 si la sección se evaluó sin ganadores |
+| `top_points` | `int` | |
+
+Uniqueness: `(club_section_id, year, month)`. Cada evaluación hace upsert de esta fila en la misma transacción que escribe los ganadores, con o sin ganadores. Así «evaluada sin ganadores» (`none`, «Sin puntos») se distingue de «sin evaluar» (`not_evaluated`: venció el plazo y no hay fila ni ganadores). Un ganador cuenta como prueba de evaluación aunque sea anterior a la tabla; no se infiere `none` para meses sin datos. El plazo (`evaluates_at`) es el inicio del mes siguiente en México más 5 minutos (E+1 00:00 en el mes de cierre).
 
 ---
 
@@ -73,10 +86,11 @@ Servicio: `sacdia-backend/src/member-of-month/member-of-month.service.ts`.
 
 ### 5.1 Evaluación automática (cron)
 
-- `sacdia-backend/src/member-of-month/member-of-month-cron.service.ts:24` — `@Cron('5 0 1 * *', { name: 'member-of-month-auto-evaluate', timeZone: 'UTC' })`.
-- Ejecuta el día 1 de cada mes a las 00:05 UTC (offset de 5 minutos para evitar race conditions con midnight).
-- Llama `runEvaluation(sectionId, month, year)` para el mes anterior, iterando sobre secciones activas en lotes de 10.
-- Timeout interno de 5 minutos por corrida; si lo supera, deja log y termina sin propagar error.
+- `member-of-month-cron.service.ts` — `@Cron('5 0 1-3 * *', { name: 'member-of-month-auto-evaluate', timeZone: 'America/Mexico_City' })` (zona eclesiástica; antes `5 0 1 * *` en UTC).
+- Corre los días 1 a 3 de cada mes a las 00:05 hora de México y es retomable: solo toma las secciones sin fila en `member_of_month_evaluations` (`findSectionsToEvaluate`).
+- El mes anterior se calcula en esa zona (`previousMonthInTimeZone`). Si ese mes es el mes de cierre de un año eclesiástico (`findYearClosingInMonth`), no hace nada: lo evalúa el paso 1 del cierre de año el día E+1 (`source = 'year_end'`; ver `docs/features/cierre-anual.md`).
+- **Universo**: secciones con club principal activo que operaron ese mes (inscripción del año `active` o `closed`, o informe mensual del mes; `operating-sections.ts`, la misma regla de los informes y el cumplimiento).
+- Llama `runEvaluation(sectionId, month, year, { source: 'auto' })` en lotes de 10, con timeout interno de 5 minutos por corrida (deja log y termina sin propagar error).
 
 ### 5.2 Evaluación manual
 
@@ -85,6 +99,7 @@ Servicio: `sacdia-backend/src/member-of-month/member-of-month.service.ts`.
 - Guard: `JwtAuthGuard` + `PermissionsGuard` + `@AuthorizationResource({ type: 'club', clubIdParam: 'clubId' })`.
 - Validación adicional: `assertIsDirector` (`service.ts:443`) — solo director, sub-director, secretario o directora activos de la sección pueden disparar.
 - Rate limit: 5 requests por minuto.
+- Registra la evaluación con `source = 'manual'` y `evaluated_by`; no se limita al universo de secciones que operan (ver `docs/audit/DECISIONS-PENDING.md`).
 
 ### 5.3 Idempotencia
 
@@ -126,7 +141,10 @@ El permiso anterior `units:read`/`units:update` ya no rige en los 4 handlers de 
 | `/clubs/:clubId/sections/:sectionId/member-of-month` | GET | ganador vigente por sección | `mom:read` |
 | `/clubs/:clubId/sections/:sectionId/member-of-month/history` | GET | historial paginado | `mom:read` |
 | `/clubs/:clubId/sections/:sectionId/member-of-month/evaluate` | POST | evaluación manual | `mom:evaluate` |
-| `/member-of-month/admin/list` | GET | supervisión multi-sección (admin/coordinator) | `mom:supervise` |
+| `/member-of-month/admin/list` | GET | supervisión multi-sección (admin/coordinator); el panel ya no la usa | `mom:supervise` |
+| `/member-of-month/admin/coverage` | GET | cobertura por territorio y mes | `mom:supervise` |
+| `/member-of-month/admin/sections` | GET | filas por sección y mes (`view=attention`) | `mom:supervise` |
+| `/member-of-month/admin/sections/:sectionId/history` | GET | historial de una sección (12 por defecto, máx. 36) | `mom:supervise` |
 
 Scope del endpoint admin: solo `super-admin` ve todo; coordinator queda forzado a `club_section_ids` de `getEffectiveCoordinatorSectionIds` (el query `local_field_id` se ignora). Desde 2026-12-04 todos los demás se recortan al territorio que resuelve `resolveActorTerritoryScope` (`admin` y `assistant-admin` a su ancla: Unión, si no Campo local, si no División; roles de Campo, Unión y División a su nivel); un actor sin territorio válido recibe 403 `ADMIN_USER_SCOPE_MISSING`. El query `local_field_id` ya no define el alcance de nadie: solo estrecha dentro de él.
 
@@ -145,14 +163,15 @@ Invariante: los empates emiten una notificación por ganador individual; los dir
 
 ---
 
-## 10. Admin de supervisión multi-sección
+## 10. Admin de supervisión por territorio
 
-Página: `sacdia-admin/src/app/(dashboard)/dashboard/member-of-month/page.tsx` (agregada 2026-04-22).
+Página: `sacdia-admin/src/app/(dashboard)/dashboard/member-of-month/page.tsx` (rediseño V2, sacdia-backend #733, sacdia-admin #349 y sacdia-app #332).
 
-- Server Component con `revalidate=60`;
-- filtros URL-searchParams: `club_type_id`, `local_field_id`, `club_id`, `section_id`, `year`, `month`, `notified`, `page`;
-- tabla con columnas: Miembro, Sección, Tipo, Club, Campo Local, Período, Puntos, Notificado, Acciones;
-- acción "Re-evaluar" por fila que reutiliza `EvaluateDialog` existente.
+- URL: `?period=YYYY-MM&scope=<nivel>:<id>&view=attention&open=<sectionId>`;
+- resumen de cobertura por territorio (`GET /member-of-month/admin/coverage`), filas por sección (`GET /member-of-month/admin/sections`) y hoja con el historial (`GET /member-of-month/admin/sections/:sectionId/history`);
+- chips «Ganador», «Empate», «Sin puntos» (`none`: evaluada, sin puntos), «Pendiente» y «Sin evaluar» (`not_evaluated`: venció sin fila; provisional detrás de `SHOW_NOT_EVALUATED`);
+- no hay «Re-evaluar»: la pantalla anterior y su `EvaluateDialog` se retiraron. `GET /member-of-month/admin/list` queda en el backend sin uso en el panel;
+- el coordinador la ve como «Tus secciones».
 
 Navegación: entry en nav-config bajo "Solicitudes y Reportes" con icon `Trophy`.
 
@@ -172,7 +191,7 @@ Navegación: entry en nav-config bajo "Solicitudes y Reportes" con icon `Trophy`
 
 - ninguna evaluación de MoM puede mutar datos de `weekly_record_scores`; es lector puro del scoring;
 - un periodo `(club_section_id, month, year)` puede tener múltiples ganadores por empate — ninguna regla debe forzar desempate;
-- la evaluación (auto o manual) es idempotente: borra e inserta; no muta filas existentes ni rechaza re-evaluación;
+- la evaluación (auto, manual o de cierre de año) es idempotente: borra e inserta los ganadores y hace upsert de la fila de `member_of_month_evaluations` en la misma transacción; no rechaza re-evaluación;
 - la notificación a ganador y liderazgo es obligatoria al completar evaluación; `notified=false` con ganadores presentes indica fallo previo, no un estado operativo válido;
 - el `AuthorizationContextService` es la única fuente canónica para derivar scope del coordinador en el endpoint admin;
 - los permisos vigentes son `mom:read`, `mom:supervise`, `mom:evaluate` (dominio propio canonizado). Reutilizar `units:*` en nuevos endpoints de MoM rompe la frontera de concerns — si hace falta otro permiso, agregar a `mom:*` o justificar con decisión explícita.

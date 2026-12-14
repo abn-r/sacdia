@@ -1,7 +1,7 @@
 # Monthly Reports (informes mensuales)
 
 **Estado**: IMPLEMENTADO
-**Actualizado**: 2026-11-19 (sección de la app móvil verificada contra `development`)
+**Actualizado**: 2026-12-14 (Reportes V2: estados visibles, entrega tardía, vencimiento, cierre de año)
 
 ## Descripcion de dominio
 
@@ -10,6 +10,8 @@
 La feature esta implementada en backend con IDs UUID y estados `draft -> generated -> submitted`.
 
 **Entrega automatica (2026-12-05).** en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados). Ningun club envia el informe a mano: llena sus datos durante el mes y, al pasar el dia de cierre, el sistema genera el informe y lo entrega en la misma corrida (`submitted`, `submitted_by = null`, `submitted_at = generated_at`), con campos en blanco donde el club no capturo nada. `submitted` significa «entregado»; quien capturo los datos sale de la bitacora de auditoria (ver «Señal de uso»). La app y el admin quitan el boton «Enviar al campo local». El admin tiene una superficie cliente con drift respecto del contrato real del backend, que se deja documentado abajo; la app móvil usa UUID y los campos reales del backend (ver «App Movil»).
+
+**Entrega V2 y cierre de año (sacdia-backend #733, sacdia-admin #349 y sacdia-app #332).** El informe del mes de cierre del año (el que contiene E) no se entrega el día 5 sino en E+1, dentro del cierre automático del año. El panel muestra cada informe con un estado visible y permite entregar uno atrasado a mano. Ver «Estados visibles y entrega», «Tablero de entrega» y [cierre-anual.md](cierre-anual.md).
 
 ## Que existe (verificado contra codigo)
 
@@ -26,7 +28,7 @@ La feature esta implementada en backend con IDs UUID y estados `draft -> generat
   - `POST /api/v1/monthly-reports/:reportId/generate` - encola congelar `snapshot_data` + PDF; responde 202; poll GET hasta `generated`
   - `POST /api/v1/monthly-reports/:reportId/submit` - pasar de `generated` a `submitted`. Sigue en el backend, pero con la entrega automatica ningun cliente lo llama
   - `GET /api/v1/monthly-reports/enrollment/:enrollmentId` - listar informes por matricula, con filtro opcional `status`
-  - `GET /api/v1/monthly-reports/admin/list` - **supervision multi-club jerárquica**. Query params: `division_id`, `union_id`, `local_field_id`, `club_type_id`, `year`, `month`, `status`, `page`, `limit`. Scope: `super-admin` ve todo y puede filtrar; `admin`/`assistant-admin` quedan forzados a su territorio ancla (Unión, si no Campo local, si no División; sin ancla: 403 `ADMIN_USER_SCOPE_MISSING`; desde 2026-12-04) y los filtros solo reducen dentro de él; `director-dia`/`assistant-dia` quedan forzados a su división y los filtros `union_id` y `local_field_id` solo reducen dentro de ella (sin `division_id` derivable: 403 `ADMIN_USER_SCOPE_MISSING`; antes veían todo; desde 2026-11-25, backend #683); `director-union`/`assistant-union` quedan forzados a su unión; `director-lf`/`assistant-lf` quedan forzados a su campo; `coordinator`/`zone-coordinator`/`general-coordinator` quedan forzados a `club_section_ids` de `coordinator_assignments`; director/secretario de club queda limitado a su sección activa. Response paginada con `club_id`, `club_name`, `club_type`, `local_field`, `submitter_name` y `member_count` por item. `club_id` es el club de la sección del informe (`null` si la sección no tiene club; desde 2026-11-26, backend #684): los clientes agrupan los informes por ese id, porque el nombre del club no es único.
+  - `GET /api/v1/monthly-reports/admin/list` - **supervision multi-club jerárquica**. Query params: `division_id`, `union_id`, `local_field_id`, `club_type_id`, `year` (2020 a 2100), `month`, `status` (`draft`, `generated` o `submitted`), `page`, `limit` (máx. 100); una entrada inválida responde 400 (`ListMonthlyReportsAdminQueryDto`). Scope: `super-admin` ve todo y puede filtrar; `admin`/`assistant-admin` quedan forzados a su territorio ancla (Unión, si no Campo local, si no División; sin ancla: 403 `ADMIN_USER_SCOPE_MISSING`; desde 2026-12-04) y los filtros solo reducen dentro de él; `director-dia`/`assistant-dia` quedan forzados a su división y los filtros `union_id` y `local_field_id` solo reducen dentro de ella (sin `division_id` derivable: 403 `ADMIN_USER_SCOPE_MISSING`; antes veían todo; desde 2026-11-25, backend #683); `director-union`/`assistant-union` quedan forzados a su unión; `director-lf`/`assistant-lf` quedan forzados a su campo; `coordinator`/`zone-coordinator`/`general-coordinator` quedan forzados a `club_section_ids` de `coordinator_assignments`; director/secretario de club queda limitado a su sección activa. Response paginada con `club_id`, `club_name`, `club_type`, `local_field`, `submitter_name`, `member_count`, `club_section_id`, `ecclesiastical_year_id`, `has_club_data` y `delivered_via` por item. `club_id` es el club de la sección del informe (`null` si la sección no tiene club; desde 2026-11-26, backend #684): los clientes agrupan los informes por ese id, porque el nombre del club no es único.
   - `GET /api/v1/monthly-reports/:reportId/pdf` - descargar PDF solo para `generated|submitted`
   - `GET /api/v1/monthly-reports/:reportId` - obtener detalle completo con `manual_data`, `snapshot_data`, matricula y submitter
 - **Rutas por club** (detalle de club del admin; en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados); `src/monthly-reports/club-monthly-reports.controller.ts`):
@@ -68,18 +70,45 @@ La feature esta implementada en backend con IDs UUID y estados `draft -> generat
 - Lee `system_config`:
   - `reports.auto_generate_enabled`
   - `reports.auto_generate_day`
-- Reconcilia cada periodo vencido de las matriculas activas: un mes vence el dia configurado del mes siguiente a las 23:00 UTC (default 5). Crea el informe si falta, genera los `draft` y entrega los `generated` (`MonthlyReportsService.deliverAutomatically`, que solo pasa de `generated` a `submitted` con un `updateMany` condicionado y es idempotente). Los `generated` que existian antes de este cambio se entregan en la primera corrida con la generacion automatica activa
+- Reconcilia cada periodo vencido de las matriculas activas: un mes vence el dia configurado (`reports.auto_generate_day`, 1 a 28, default 5) del mes siguiente a las 23:00 UTC; el mes de cierre del año vence al empezar E+1 en la zona eclesiástica y no lo toca este cron. Crea el informe si falta, genera los `draft` y entrega los `generated` (`MonthlyReportsService.deliverAutomatically`, que solo pasa de `generated` a `submitted` con un `updateMany` condicionado y es idempotente). Los `generated` que existian antes de este cambio se entregan en la primera corrida con la generacion automatica activa
 - Usa lock distribuido `cron:monthly-reports-auto-generate`
 - **Cron de recordatorios**: corre todos los dias a las `09:00` en `America/Mexico_City` y solo emite notificaciones en dias programados
-  - dia 27: recuerda a director y secretario registrar avances del mes actual
-  - dia 1: recuerda que quedan 5 dias para cerrar el informe del mes anterior
-  - dia 4: ultimo recordatorio antes del cierre
-  - dia 5: aviso de registro cerrado
-  - dia 6: aviso de informe generado/disponible, solo si el informe existe en estado `generated` o `submitted`
+  - calendario (`resolveReminderSchedule(date, years)`), meses normales: día 27 (`capture_reminder`) y días 1, 4, 5 y 6 del mes siguiente (`five_days_left`, `one_day_left`, `closed`, `generated`; el del día 6 solo si el informe existe en `generated` o `submitted`)
+  - mes de cierre del año (el que contiene E): `closing_five_days_left` en E-4 y `closing_last_day` en E; los días 27, 1, 4, 5 y 6 se suprimen para ese mes. `closing_delivered` (E+1) no lo manda este cron: lo envía el paso 6 del cierre de año (`sendClosingDeliveredNotice`)
+  - textos en `notifications.monthly_reports_reminder.*` (es, en, fr, pt-BR); se envían en español
   - usa `reports.reminders_enabled`; si la config no existe, los recordatorios quedan habilitados por defecto
   - fuente de notificacion: `monthly_reports:reminder`, categoria movil `reminders`
   - destinatarios: roles de club `director`, `secretary` y `secretary-treasurer`; no incluye subdirector
-- `YearEndService` tambien genera los informes `draft` y entrega los `generated` antes del cierre anual
+- El cierre de año (`ecclesiastical-year-close`, ver [cierre-anual.md](cierre-anual.md)) genera y entrega los informes del año el día E+1, incluido el del mes de cierre. `runAutoGeneration` **omite el mes de cierre** del año (`lastCutMonth`): ese mes lo entrega el cierre, no el corte del día 5.
+
+### Estados visibles y entrega (Reportes V2)
+
+El `status` guardado sigue siendo `draft`, `generated`, `submitted` y ahora también `closed_undelivered` (cadena sin CHECK). Lo que ve el panel lo resuelve `resolveMonthlyState` (`monthly-delivery-state.ts`):
+
+| Estado visible | Cuándo |
+|---|---|
+| En captura (`capture`) | Antes del corte. `capture_kind`: `with_data`, `empty`, `not_opened` (sin borrador) o `generated` (generado antes de tiempo). |
+| Entregado (`delivered`) | `submitted` con datos del club (`has_club_data`). |
+| Entregado sin datos del club (`empty`) | `submitted` sin captura manual. |
+| Atrasado (`late`) | Pasó el corte y no se entregó. `days_late` y `late_reason` (`enrollment_pending` o `year_closed`). |
+| Cerrado sin entregar (`closed_undelivered`) | El año se cerró con la inscripción sin validar (ni `active` ni `closed`); el informe no se generó ni se entregó y no cuenta como esperado ni atrasado. |
+
+- **`delivered_via`** (columna nueva de `monthly_reports`): `cut` (corte del día de cierre), `year_end` (cierre de año), `manual` (entrega tardía desde el panel) o `user` (envío antiguo de un usuario).
+- **Corte** (`monthlyCutAt`): meses normales, el día `reports.auto_generate_day` del mes siguiente a las 23:00 UTC; mes de cierre, el inicio de E+1 en `America/Mexico_City`.
+- **Vencimiento**: `GET /monthly-reports/enrollment/:id` y `GET /monthly-reports/:reportId` devuelven `due_at` (instante ISO) y `due_date` (`YYYY-MM-DD`, fecha de calendario). `due_date` es `end_date` del año en el mes de cierre y el día de corte del mes siguiente en los demás. La app lee solo `due_date`. En Pendientes del dashboard, el mes de cierre toma `due_date = E` (`applyClosingMonthDue`).
+- **Universo de secciones**: una sección debe el informe de un mes si tiene una inscripción de ese año `active` o `closed`, o ya tiene un informe de ese mes en cualquier estado (`operating-sections.ts`, compartido con los informes trimestral y anual, Miembro del mes y cumplimiento). `loadOwedMonths` descarta los meses anteriores a la creación de la sección.
+- **Entregar ahora** (`POST /monthly-reports/sections/:sectionId/:year/:month/deliver`, `reports:update`, recurso `club_section`): solo roles territoriales (un rol de club recibe `GUARD_PERMISSION_DENIED`; fuera de su alcance, `REPORTS_SCOPE_FORBIDDEN`). Crea el borrador si falta, genera y deja `submitted` con `submitted_by` = quien entrega y `delivered_via = 'manual'`; auditoría `monthly_report/DELIVERED_LATE`. Errores: 409 `MONTHLY_REPORT_ALREADY_DELIVERED`, 409 `MONTHLY_REPORT_YEAR_CLOSED`, 400 `MONTHLY_REPORT_PERIOD_OPEN` (el mes aún no cierra), `MONTHLY_REPORT_ENROLLMENT_NOT_FOUND`. En el panel es el verbo `deliver_late` de `reports-list` («Generar y entregar ahora»).
+
+### Tablero de entrega (`src/reports/reports-delivery.controller.ts`)
+
+Rutas bajo `/reports`; detalle y permisos en [ENDPOINTS-LIVE-REFERENCE.md](../api/ENDPOINTS-LIVE-REFERENCE.md). El panel las usa en `/dashboard/reports` (`?period=2026-11&scope=union:3&view=attention&open=<sectionId>`):
+
+- `GET /reports/delivery/summary` (`kind=monthly`): conteos `expected`, `delivered_with_data`, `delivered_empty`, `late`, `capture_with_data`, `capture_empty`, `not_opened`, `generated_early` y `closed_undelivered`, con el desglose por hijo del territorio.
+- `GET /reports/delivery/sections`: filas por sección; `view=attention` ordena: atrasadas (más días primero), entregadas vacías, sin abrir y borrador vacío.
+- `GET /monthly-reports/sections/:sectionId/:year/:month`: ficha de solo lectura de la sección (fila, datos del sistema, datos del club y hermanas), sin dirección, coordenadas ni cuotas de la inscripción.
+- `GET /reports/delivery/club/:clubId`: pestaña Informes del detalle de club.
+
+Los coordinadores ven Reportes como «Tus secciones» y no tienen informes trimestral ni anual.
 
 ### PDF real
 
@@ -105,16 +134,16 @@ La feature esta implementada en backend con IDs UUID y estados `draft -> generat
 - **Surface verificada**:
   - `src/lib/api/monthly-reports.ts`
   - `src/components/reports/*`
-  - `src/app/(dashboard)/dashboard/reports/[reportId]/page.tsx`
+  - `src/app/(dashboard)/dashboard/reports/` (tablero, ficha de sección en `sections/[sectionId]/[kind]/[period]`; `[reportId]`, `quarterly/[id]` y `annual/[id]` solo redirigen a la ficha)
 - **Contrato reconciliado parcialmente**:
-  - el adaptador admin desempaqueta `{ status, data }` y normaliza `monthly_report_id`/`club_enrollment_id` del backend hacia el contrato local `report_id`/`enrollment_id`; crear, listar, detalle, generar y descargar PDF usan UUID válidos. El listado y el detalle ya no tienen accion de enviar; los estados se leen «Generado» y «Entregado» (en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados))
+  - el adaptador admin desempaqueta `{ status, data }` y normaliza `monthly_report_id`/`club_enrollment_id` del backend hacia el contrato local `report_id`/`enrollment_id`; crear, listar, detalle, generar y descargar PDF usan UUID válidos. El listado y el detalle ya no tienen accion de enviar; los estados se leen «En captura», «Entregado», «Entregado sin datos del club» y «Atrasado» (en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados))
 - **Drift explicito pendiente**:
   - `POST generate` ahora responde 202 con `{ queued: true, status: 'draft' }` hasta que el worker congela el snapshot; el admin/app que esperaban 200 + `generated` en la misma request deben poll `GET :reportId`
   - `MonthlyReportManualData` del admin usa campos legacy como `weekly_meetings_held`, `leadership_meetings`, `souls_won`, `service_hours_total`, que NO coinciden con `UpdateManualDataDto` del backend
   - `MonthlyReportAutoData` del admin espera shape legacy (`activities_count`, `members_total`, `attendance_rate`, etc.) que no coincide con el `preview`/`snapshot_data` real actual
 - **Conclusión factual**: la navegación y acciones por ID ya consumen el contrato UUID del backend; los payloads manuales y la presentación de datos auto-calculados siguen pendientes de reconciliación
-- **Detalle de club, pestaña Informes** (en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados)): bajo cada año del calendario de informes, una banda con un cuadro por mes y por sección (`GET /clubs/:clubId/monthly-reports`). Estados: entregado con datos del club, entregado sin datos del club (`has_club_data` falso), en captura (borrador, o el mes recien terminado sin informe), mes en curso, falta cerrar (mes pasado que el sistema nunca cerro), por venir, y vacio antes de que existiera la sección. Una columna resume por sección «X de Y entregados» y el detalle (meses que faltan, cuantos sin datos, meses en captura). Con la pantalla `reports-list` cada mes abre el detalle del informe; el pastor del distrito descarga el PDF del mes por la ruta del club. Logica en `src/lib/clubs/monthly-band.ts` y vista en `src/components/clubs/detail/monthly-band.tsx`.
-- **Plantilla imprimible de referencia**: `/reports/monthly-preview` renderiza fuera del shell del dashboard un formulario HTML rellenable de exactamente dos páginas carta vertical. La página 1 contiene Administración, Enseñanzas y Actividades del club; la página 2, Finanzas, Actividad misionera, Servicio y Firmas. Cada sección tiene alto fijo en mm y todo su contenido cabe sin recortes; las tarjetas de indicadores llevan borde neutro uniforme (sin franja de color). Esta plantilla no persiste ni adapta sus campos al DTO backend actual y usa los logos oficiales locales `public/brand/iasd-logo-horizontal.svg` y `public/brand/iasd-symbol.svg` (en el repo desde el commit `1356315` de sacdia-admin; si faltara alguno, la plantilla muestra un aviso en su lugar).
+- **Detalle de club, pestaña Informes** (sacdia-backend #733, sacdia-admin #349 y sacdia-app #332): lee `GET /reports/delivery/club/:clubId` (ver «Tablero de entrega»). Bajo cada año eclesiástico con inscripción del club, un cuadro por mes y por sección con el estado de entrega (`status`, `has_club_data`, `capture_kind`, `late_reason`); cada mes abre la ficha de la sección. El pastor del distrito ve todas las secciones; un rol de club, solo las suyas; un coordinador sin otro rol recibe 403 `PERIODIC_REPORTS_FORBIDDEN`. `listClubMonthlyReports` salió de la librería del admin; la ruta `GET /clubs/:clubId/monthly-reports` del backend se conserva.
+- **Plantilla imprimible `/reports/monthly-preview`**: se **retiró** (decisión P3 del rediseño de Reportes). Se borraron la ruta, `components/reports/monthly-report/` y `report-auto-data.ts`; el informe real se ve en la ficha de la sección y se descarga en PDF (sacdia-backend #733, sacdia-admin #349 y sacdia-app #332).
 
 ### App Movil
 
@@ -134,7 +163,7 @@ La feature esta implementada en backend con IDs UUID y estados `draft -> generat
 - Debajo, el historial agrupado por año (etiqueta con conteo y una tarjeta por año), una línea corta por fila («Entregado el 6 nov»; antes «Enviado») y el chip de estado. Estados de esqueleto, vacío y error con reintento; *pull-to-refresh*.
 
 **Detalle**
-- Arriba, `SacStatePanel` con «Paso N de 4» y, al tocarlo, la hoja con los estados: Borrador, Generado, Enviado y Aprobado (con Rechazado en lugar de Enviado cuando aplica). La fecha en que el sistema genera el informe sale del día de generación que el servidor manda en los pendientes del inicio (`GET /dashboard/pending`); sin esa fila, la app usa el día 5 (`kMonthlyReportDefaultDueDay`).
+- Arriba, `SacStatePanel` con «Paso N de 4» y, al tocarlo, la hoja con los estados: Borrador, Generado, Enviado y Aprobado (con Rechazado en lugar de Enviado cuando aplica). La fecha de entrega sale de `due_date` (`YYYY-MM-DD`, fecha de calendario sin zona que la app muestra tal cual, `monthlyReportDueDate`): el `end_date` del año en el mes de cierre y el día de corte del mes siguiente en los demás. Sin `due_date` cae al día de corte de los pendientes del inicio (`GET /dashboard/pending`) y, sin esa fila, al día 5 (`kMonthlyReportDefaultDueDay`). La app lee `due_date`, no `due_at` (ver sacdia-backend #733, sacdia-admin #349 y sacdia-app #332).
 - Con el informe en `draft`: grupo «Lo llenas tú» con las cuatro secciones manuales (reuniones, actividad misionera, servicio y materiales), cada una con «Listo» o «Falta llenar» (tocarla abre esa sección del formulario), y grupo «Se llena solo» con lo que el sistema calcula, a partir de `GET /monthly-reports/preview/:enrollmentId`. El preview ahora lee `auto_calculated`.
 - Con el informe generado o posterior: caja 2×2 con miembros, actividades, ingresos y balance del mes (una cifra que falta se escribe en gris «Sin dato») y grupos etiqueta-valor por sección. Con `rejected` se cita el comentario del revisor (`review_comment`) y se vuelve a mostrar el índice de secciones manuales.
 - Una sola acción fija abajo según el estado: `draft` → «Llenar lo que falta» (o «Revisar lo que llenaste» si no falta nada); `generated`, `submitted` o `approved` → «Ver PDF» (la app ya no envía: el panel de `generated` dice «Se entrega solo al campo local» y el de `submitted` «Entregado el {fecha} al campo local»; en `development` (PRs sacdia-backend #711, sacdia-app #324 y sacdia-admin #331, mergeados)); `rejected` → «Corregir y reenviar». Cuando la acción principal no es «Ver PDF» y el PDF se puede descargar, hay un icono de PDF en la barra superior. El PDF se descarga con el JWT en el header (nunca en la URL) y se abre en el visor interno.
@@ -149,7 +178,7 @@ La feature esta implementada en backend con IDs UUID y estados `draft -> generat
 
 **Supervisión territorial** (app #286): Unión y División ven el cumplimiento por club y el PDF de los informes de su territorio desde `/supervision/reports`, con `GET /reports/compliance` y `GET /monthly-reports/admin/list`, en una porción de datos propia. Ver [supervision-territorial.md](supervision-territorial.md).
 
-**Desfase con el backend**: la app modela los estados `approved` y `rejected` (cuatro pasos en el panel), pero el backend solo emite `draft`, `generated` y `submitted`; esos dos estados no ocurren hoy.
+**Desfase con el backend**: la app modela los estados `approved` y `rejected` (cuatro pasos en el panel), pero el backend solo emite `draft`, `generated`, `submitted` y `closed_undelivered`; `approved` y `rejected` no ocurren hoy. `closed_undelivered` se muestra con el chip «Cerrado sin entregar», sin «Paso N de 4», y el mensaje «Cerrado sin entregar: la inscripción no se validó antes de cerrar el año. Este informe no se generó ni se entregó.» (es, en, fr y pt-BR).
 
 ### Señal de uso
 
@@ -169,6 +198,8 @@ Cada vez que un club guarda datos de un mensual (`PATCH /monthly-reports/:report
 4. Solo informes en `generated` pasan a `submitted`; lo hace el sistema al cerrar el mes, no el club
 5. El PDF debe generarse desde el snapshot congelado, no desde datos en vivo
 6. Debe existir automatizacion para generar informes del mes anterior y durante cierre anual; la captura manual del club ocurre durante el mes actual
+7. El informe del mes de cierre del año se entrega en E+1 por el cierre automático; los de inscripciones sin validar quedan `closed_undelivered`
+8. Un informe atrasado puede entregarse a mano solo por un rol territorial, con auditoría
 
 ## Decisiones de diseno
 

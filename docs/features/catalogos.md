@@ -10,7 +10,7 @@ La jerarquia geografica sigue la estructura organizacional de la Iglesia Adventi
 
 Los catalogos de referencia incluyen tipos de club (Aventureros, Conquistadores, Guias Mayores), tipos de actividad, tipos de relacion (para contactos de emergencia y representantes legales), alergias, enfermedades, medicamentos, anos eclesiasticos e ideales de club. Estos catalogos alimentan formularios en la app y el admin, estandarizando la informacion capturada entre todos los clubes.
 
-Los anos eclesiasticos son un catalogo particularmente critico: definen los periodos operativos del club y son referenciados por enrollments, asignaciones de roles y progreso formativo.
+Los anos eclesiasticos son un catalogo particularmente critico: definen los periodos operativos del club y son referenciados por enrollments, asignaciones de roles y progreso formativo. Desde el cierre automatico del año (sacdia-backend #733 y sacdia-admin #349) ya no son un dato libre: cada año debe encajar con el anterior y con el siguiente, y su cierre depende de sus fechas (ver «Año eclesiástico: validación y cierre»).
 
 ## Que existe (verificado contra codigo)
 
@@ -75,6 +75,17 @@ Los anos eclesiasticos son un catalogo particularmente critico: definen los peri
 - **Referencia**: `club_types`, `club_ideals`, `relationship_types`, `allergies`, `diseases`, `medicines`, `ecclesiastical_years`, `activity_types`
 - **Clasificacion**: `honors_categories`, `inventory_categories`, `finances_categories`
 
+### Año eclesiástico: validación y cierre
+
+`AdminReferenceService` valida cada alta y cambio de año eclesiástico (`POST` y `PATCH /admin/ecclesiastical-years`):
+
+- `assertEcclesiasticalYearShape`: `start_date` en el día 1 de un mes (`ADMIN_ECCLESIASTICAL_YEAR_MONTH_BOUNDS`), `end_date` en el último día de un mes y duración exacta de 12 meses (`ADMIN_ECCLESIASTICAL_YEAR_LENGTH`).
+- `assertNoEcclesiasticalYearGap`: no puede quedar hueco ni solape con el año vecino (`ADMIN_ECCLESIASTICAL_YEAR_GAP`; el error trae el id del vecino).
+- `assertEcclesiasticalYearDatesEditable`: si el cierre del año está `running` o `completed`, cambiar sus fechas responde 409 `ADMIN_ECCLESIASTICAL_YEAR_CLOSED_LOCKED`.
+- Crear el año siguiente después de un cierre ya completado lo activa solo si cubre hoy (`activateIfClosingWaits`).
+
+El año se cierra solo a las 00:00 del día siguiente a su `end_date` en `America/Mexico_City`; no hay cierre manual. Detalle en [cierre-anual.md](cierre-anual.md).
+
 ## Requisitos funcionales
 
 1. Los catalogos de lectura siguen disponibles sin JWT para formularios de registro. Un JWT territorial recorta solo la geografía al país del actor (a su división para `director-dia` / `assistant-dia`); no abre CRUD admin.
@@ -82,7 +93,7 @@ Los anos eclesiasticos son un catalogo particularmente critico: definen los peri
 3. El panel admin no debe ofrecer entradas de UI (sidebar, paleta, URL que dispara el API) a editores de catalogo si el actor no tiene esos roles globales
 4. La jerarquia geografica debe mantener integridad referencial (no eliminar un pais con uniones activas)
 5. Las operaciones de eliminacion deben ser soft delete (campo `active = false`)
-6. Los anos eclesiasticos deben tener fechas de inicio y fin, y el sistema debe poder resolver el ano actual
+6. Los anos eclesiasticos deben tener fechas de inicio y fin (inicio el dia 1 de un mes, fin el ultimo dia de un mes, 12 meses, sin huecos con el vecino), y el sistema debe poder resolver el ano actual
 7. Los catalogos de salud (alergias, enfermedades, medicamentos) deben estar disponibles tanto en lectura publica como en CRUD admin
 8. Los tipos de club deben ser inmutables desde el admin (read-only)
 9. Los ideales de club deben ser consultables pero no modificables desde el admin

@@ -104,8 +104,7 @@ pide el mismo permiso. `reports:supervise` no existe en el backend.
 
 **Drift para no improvisar en demo:** campos manuales del admin/app no
 calzan 1:1 con el DTO backend (`monthly-reports.md`:94-98). PDF sí nace del
-snapshot. Plantilla `/reports/monthly-preview` es HTML local, no el
-informe real.
+snapshot. La plantilla `/reports/monthly-preview` se retiró del panel; el informe real se ve en la ficha de la sección (`/dashboard/reports/sections/...`).
 
 ### B. Carpeta anual
 

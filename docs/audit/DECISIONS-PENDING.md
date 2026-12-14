@@ -6,6 +6,23 @@ Fuente: Reality Matrix + Canon verification
 
 ---
 
+## Reportes, Miembro del mes y Cierre de año V2: seguimientos (2026-12-14)
+
+**Estado: ABIERTA. En `development` (sacdia-backend #733, sacdia-admin #349, sacdia-app #332).** El cambio quita el cierre manual del año, entrega el informe del mes de cierre el día E+1 y lleva los trimestres al año eclesiástico. Quedan estos seguimientos:
+
+| # | Seguimiento | Estado en el código | Qué falta |
+|---|---|---|---|
+| R1 | Puntaje de evidencia de carpetas (`evidence-score.ts`, `rankings.service.ts`) | Sigue leyendo las tablas legadas `folders_section_records`; el cierre de año las ignora (D4) | Decidir si el puntaje pasa al modelo de carpeta anual vigente; en un año nuevo da 0 |
+| R2 | Evaluación manual de Miembro del mes (`POST /clubs/:clubId/sections/:sectionId/member-of-month/evaluate`) | La hace solo el director, con `source = 'manual'`, y no se limita al universo de secciones que operan ese mes (la semilla de permisos y el servicio tampoco coinciden en quién puede) | Decidir si se restringe al universo y quién la puede disparar |
+| R3 | `sacdia-api-spec.json` | No se regeneró con las rutas nuevas ni con las retiradas (`POST /year-end/:yearId/close`, `GET /year-end/:yearId/preview`) | Regenerarlo en la ronda de documentación |
+| R4 | `quarter_to_freeze` de `GET /year-end/overview` | Fijo en el trimestre 4; el desglose por unión no trae totales de carpetas ni de informes | Decidir si el panel los necesita |
+| R5 | Cumplimiento (`GET /reports/compliance`) | Los conteos mensuales aún salen de las inscripciones, y `loadPeriodicRows` mantiene su propia copia de la regla de «qué sección debe un informe» | Llevarlos al universo compartido de `operating-sections.ts` |
+| R6 | Chip «Sin evaluar» de Miembro del mes | Provisional, detrás de `SHOW_NOT_EVALUATED` en `delivery-model.ts` | Confirmar el texto y quitar la bandera |
+| R7 | Migraciones `20261214121000`, `20261214122000`, `20261214123000` y `20261214130000` | Se aplican a mano con `psql` en cada rama de Neon | Aplicarlas antes de desplegar el backend; la tercera tiene cuatro comprobaciones previas |
+| R8 | Primer cierre en producción | Con 2026 activo y 2027 creado, el primer cierre corre a las 00:00 del 1 de enero de 2027 (México); los avisos previos caen alrededor del 1 y el 24 de diciembre | Confirmar que 2027 está creado y activable en cada rama antes de esa fecha |
+
+---
+
 ## Inicio y Progreso anual V2: seguimientos (2026-12-09)
 
 **Estado: ABIERTA. En `development` (sacdia-backend #725, sacdia-admin #344).** El cambio cierra H1, H3 y H4 (lista de presupuestos recortada, lectura de unión y división en el desglose del club, recalcular solo para administración) y deja H8 sin efecto porque Inicio ya no lee `summary.queues`. Lo siguiente no entra en este cambio:

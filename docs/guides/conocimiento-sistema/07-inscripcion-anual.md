@@ -45,7 +45,7 @@ implementación ni disponibilidad desplegada.
    convierten filas CRA heredadas `designated`.
 5. Para quienes vuelven sin inscripción, la política crea una fila `member,
    inactive` del año vigente. El corte no crea `member active`, no crea clases,
-   no llama `closeYear` y no invalida JWT; invalida el cache de autorización de
+   no ejecuta el cierre del año (lo hace el cron `ecclesiastical-year-close`, que corre antes y a cuyo término el corte espera) y no invalida JWT; invalida el cache de autorización de
    los usuarios afectados después del commit.
 6. La directiva consulta e inscribe desde la sección destino. El POST activa la
    fila `member inactive` y, en la misma transacción, crea o reactiva el
