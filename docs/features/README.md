@@ -59,7 +59,7 @@
 | `carga-masiva-certificados` | [carga-masiva-certificados.md](carga-masiva-certificados.md) | Documento presente | `IMPLEMENTADO` (OCR con ADC y `pdf-lib`, PR #448 mergeado; rediseño con instructor, catálogos, `ocr_state`, páginas y borrado de borrador desde 2026-10-12) |
 | `carpetas-evidencias` | [carpetas-evidencias.md](carpetas-evidencias.md) | Documento presente | `DEPRECATED` |
 | `catalogos` | [catalogos.md](catalogos.md) | Documento presente (2026-12-14: validación del año eclesiástico en `development` (sacdia-backend #733, sacdia-admin #349 y sacdia-app #332)) | `IMPLEMENTADO` |
-| `certificaciones-guias-mayores` | [certificaciones-guias-mayores.md](certificaciones-guias-mayores.md) | Documento presente | `IMPLEMENTADO` (reglas de abandono y mutabilidad de la inscripción desde 2026-10-12) |
+| `certificaciones-guias-mayores` | [certificaciones-guias-mayores.md](certificaciones-guias-mayores.md) | Documento presente | `IMPLEMENTADO` (reglas de abandono y mutabilidad de la inscripción desde 2026-10-12; Certificaciones V2 «Seguimiento por situación» en el panel desde 2026-12-15, sacdia-backend #737 y sacdia-admin #352) |
 | `cierre-anual` | [cierre-anual.md](cierre-anual.md) | Documento presente (2026-12-14: cierre automático a las 00:00 de E+1, sin cierre manual, en `development` (sacdia-backend #733, sacdia-admin #349 y sacdia-app #332)) | `IMPLEMENTADO` |
 | `clases-progresivas` | [clases-progresivas.md](clases-progresivas.md) | Documento presente | `IMPLEMENTADO` |
 | `clasificacion-institucional-ampliada` | [docs/canon/runtime-rankings.md](../canon/runtime-rankings.md) (8.4-C: `composite_score_pct` y `/breakdown`) | Documento presente | `IMPLEMENTADO` |

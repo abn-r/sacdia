@@ -11,6 +11,8 @@
 | --- | --- | --- |
 | Participante (o delegado con ownership) | `user_certifications:manage` | Borrador, evidencias, envío, cierre |
 | Lector delegado | `user_certifications:read` | Progreso y detalle de requisito |
+| Seguimiento del panel (campo local, unión, división, admin, assistant-admin, super-admin) | `user_certifications:read` | `GET /certifications/certifications/:id/enrollments` y `.../requirement-stats`, filtrados por territorio |
+| Retirar desde el panel (`director-lf`, `assistant-lf`, `admin`, `super-admin`) | `user_certifications:manage` | `POST /certifications/users/:userId/certifications/:certificationId/withdraw` con motivo |
 | Configurador LF | `certifications:configure`, `certifications:publish` | `/admin/certifications/*` |
 | Revisor LF (`director-lf`, `assistant-lf`, `admin`, `assistant-admin`, `super-admin`) | `certifications:review` | Bandejas `/certifications/reviews/*` |
 | Certificador LF (mismos roles) | `certifications:certify` | `POST .../reviews/final/:enrollmentId/certify` |
@@ -107,6 +109,17 @@ Ruta: `/dashboard/certifications/reviews` (tabs **Requisitos** / **Cierres**).
 - Requisitos: filtro default `SUBMITTED`; detalle en Sheet; “Ver” pide URL firmada al click (no se cachea); devolver exige comentario de 5 a 500 caracteres recortados.
 - Cierres: aprobar/devolver comprobante; certificar con diálogo de confirmación sobre filas `APPROVED`.
 - Sin paginación en esta fase (bandejas cortas).
+
+---
+
+## 5.2 Seguimiento por situación en admin
+
+Ruta: `/dashboard/certifications/[id]` (la lista `/dashboard/certifications` redirige a ella cuando hay una sola certificación activa). Visibilidad: `user_certifications:read` (pantalla `certifications-list`).
+
+- Agrupa a las personas por situación: `revision` (hay requisitos enviados o cierre por revisar), `participante` (cambios devueltos o listo para el cierre), `parado` (30 días o más sin actividad), `avanzando` y `cerrado`. Las cinco cifras de la cabecera filtran la lista y salen de `counts`.
+- «Abrir en la bandeja» solo aparece en situación `revision` y con permiso de revisión. La hoja de la persona es de solo lectura.
+- «Retirar» pide un motivo de 3 a 500 caracteres y solo vale para `ENROLLED`, `IN_PROGRESS`, `READY_FOR_CLOSEOUT` y `CHANGES_REQUESTED`; unión, división y `assistant-admin` lo ven deshabilitado con el motivo.
+- «Ver programa» (`/dashboard/certifications/[id]/program`) muestra el avance por módulo y requisito de la versión publicada.
 
 ---
 

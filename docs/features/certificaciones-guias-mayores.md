@@ -31,6 +31,7 @@ Referencia canónica: `docs/api/ENDPOINTS-LIVE-REFERENCE.md` §certifications y 
 **Permisos runtime:**
 
 - Participante/delegado: `user_certifications:read`, `user_certifications:manage`
+- Seguimiento en el panel (Certificaciones V2): `user_certifications:read` abre «Inscritos» con filtro territorial; `user_certifications:manage` (retirar) lo conservan `director-lf`, `assistant-lf`, `admin` y `super-admin`. Unión (`director-union`, `assistant-union`), división (`director-dia`, `assistant-dia`) y `assistant-admin` quedan en solo lectura: la migración `20261215100000_certifications_manage_read_only_roles` y el seed les quitan `manage`, así que tampoco inscriben ni redactan o envían requisitos a nombre de otra persona
 - Configuración: `certifications:configure`, `certifications:publish`
 - Revisión: `certifications:review`, `certifications:certify`
 
@@ -39,7 +40,13 @@ Referencia canónica: `docs/api/ENDPOINTS-LIVE-REFERENCE.md` §certifications y 
 ### Admin (`sacdia-admin`)
 
 - Configuración de certificaciones en `/dashboard/catalogs/certifications` y `/dashboard/catalogs/certifications/[certificationId]` (cliente `src/lib/api/certifications.ts`).
-- Seguimiento y revisión en `/dashboard/certifications`, `/dashboard/certifications/[id]` y `/dashboard/certifications/reviews`.
+- Revisión en `/dashboard/certifications/reviews`.
+- **Certificaciones V2 «Seguimiento por situación»** (en `development`: sacdia-backend #737, sacdia-admin #352). Pantalla `certifications-list` del catálogo de pantallas (`investiture.ts`): `viewAny` = `user_certifications:read`; la capacidad `withdraw` (`user_certifications:manage`) reemplaza a `manage`, que colgaba de un `PATCH .../progress` que no existe. `/dashboard/certifications` y `/dashboard/certifications/[id]` validan `canViewScreen(user, "certifications-list")`.
+  - `/dashboard/certifications`: con una sola certificación activa redirige a su detalle; con varias muestra una lista compacta (nombre, versión, duración, módulos y requisitos).
+  - `/dashboard/certifications/[id]`: seguimiento por situación. Cabecera con nombre, «Versión N», duración y conteo de módulos y requisitos, y accesos a «Ver programa», a la bandeja (si puede abrir `certifications-reviews`) y a «Configurar en Catálogos» (con `certifications:configure`). Barra con selector de campo (solo si `scope.local_fields` trae más de uno) y búsqueda por nombre, club o sección. Cinco cifras que filtran: esperan revisión, esperan al participante, sin movimiento 30+ días, listos para cierre (`READY_FOR_CLOSEOUT`) y certificados (`CERTIFIED`). Lista agrupada por situación (`revision`, `participante`, `parado`, `avanzando`; «Cerrados» plegado) con persona, «Ahora» (siguiente paso), avance («12 de 19» y enviados), espera en días (marcada desde 10 días en revisión) y estado. Hoja lateral de la persona, con navegación j/k, que lista «Por atender» (requisitos enviados y con cambios) y el resto por módulo, solo lectura; sus datos salen de `GET .../progress`.
+  - **Retirar**: AlertDialog con motivo obligatorio (3 a 500 caracteres) que llama a `POST .../withdraw`. Sin la capacidad `withdraw`, o con un estado que no lo permite (solo `ENROLLED`, `IN_PROGRESS`, `READY_FOR_CLOSEOUT` y `CHANGES_REQUESTED`), el botón queda deshabilitado con el motivo visible. Tras retirar, toast y recarga.
+  - `/dashboard/certifications/[id]/program`: «Ver programa», tablero por módulo (completos, con enviados, con cambios y el requisito que más se atora) con `requirement-stats`, y los requisitos de la versión publicada con «Obligatorio».
+  - **Edición manual del avance retirada**: se borraron `UserProgressSheet` (casillas y Guardar), el cliente del `PATCH` de progreso, `enrolled-users-panel` y `certifications-browser`. La hoja de la persona no edita nada.
 
 ### App (`sacdia-app`)
 
@@ -56,13 +63,21 @@ Pendiente de merge (PR #277 de sacdia-app; depende del PR #668 de sacdia-backend
 - **Requisito:** panel de estado (`SacStatePanel`) con la nota del campo local una sola vez; las evidencias subidas se listan con su URL firmada; la actividad vinculada se elige de las asistidas (`activity-options`); un solo botón, y tras enviar la pantalla pasa a «Enviado» sin cerrarse. El envío usa el `lock_version` que devuelve el GET del requisito.
 - **Estados:** `completion_status` puede llegar como booleano o como texto (`completionStatusFromJson`). Las fechas de actividad (`activity_date`, columna `date`) se leen como día de calendario para no mostrarse un día antes al oeste de UTC.
 
+#### Certificaciones V2: contrato del backend (sacdia-backend #737)
+
+- `GET /certifications/certifications/:id/enrollments` pasa de `certifications:configure` a `user_certifications:read` con filtro territorial en el servicio (`CertificationEnrollmentsService`, usa `ActorScope` y `MemberTerritoryScopeService`): una fila por persona con `situation`, `waiting_since`, resumen de requisitos obligatorios, fechas, `counts` y `scope`. Detalle y reglas de `situation` en `docs/api/ENDPOINTS-LIVE-REFERENCE.md`.
+- `GET .../enrollments/requirement-stats` (nuevo) alimenta el tablero «Ver programa».
+- El catálogo público (`GET /certifications/certifications` y `/:id`) solo cuenta y muestra la versión `PUBLISHED` vigente, y agrega `version`, `requirements_count`, `required` y `sort_order`; no quita campos, así que la app Flutter no cambia.
+- `POST .../withdraw` (nuevo) con motivo; el `DELETE` del participante ahora también registra al actor en el evento `WITHDRAWN`.
+- Migración `20261215100000_certifications_manage_read_only_roles` (solo DML, idempotente) y el mismo `DELETE` al final del bloque de permisos del seed `role-permissions.seed.sql`: quitan `user_certifications:manage` a `director-union`, `assistant-union`, `director-dia`, `assistant-dia` y `assistant-admin`.
+
 ### Base de datos
 
 Modelos nuevos/ampliados (ver `docs/database/SCHEMA-REFERENCE.md`):
 
 - Definición: `certification_versions`, `certification_eligibility_rules`, `certification_requirement_components`
 - Ejecución: `users_certifications` (+ `certification_version_id`, `status`, `lock_version`), `certification_section_progress` (+ `status`, `enrollment_id`), `certification_component_responses`, `certification_evidences`, `certification_review_events`, `certification_closeout_evidences`
-- Proyección legacy retirada: `certification_module_progress`. El `PATCH .../progress` legacy se quitó en el PR #687 de sacdia-backend, y la migración `20261127090000_drop_certification_module_progress` (PR #688 de sacdia-backend) borra la tabla. Está aplicada en las tres ramas de Neon (2026-11-29). El progreso del usuario y el listado de inscritos del admin cuentan secciones requeridas aprobadas de la versión de cada inscripción.
+- Proyección legacy retirada: `certification_module_progress`. El `PATCH .../progress` legacy se quitó en el PR #687 de sacdia-backend, y la migración `20261127090000_drop_certification_module_progress` (PR #688 de sacdia-backend) borra la tabla. Está aplicada en las tres ramas de Neon (2026-11-29). El progreso del usuario y el listado de inscritos del admin cuentan secciones requeridas aprobadas de la versión de cada inscripción. Certificaciones V2 no agrega tablas ni columnas.
 
 ## Requisitos funcionales (motor versionado)
 
