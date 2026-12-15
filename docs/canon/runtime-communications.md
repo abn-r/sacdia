@@ -72,13 +72,11 @@ Contrato fire-and-forget: los emisores desde otros features llaman vía `void th
 Controller: `notifications.controller.ts`.
 
 ### 5.1 Emisión (admin)
-- `POST /api/v1/notifications/send` (permiso `notifications:send`, body `{ userId, title, body, data? }`);
-- `POST /api/v1/notifications/broadcast` (permiso `notifications:broadcast`);
 - `POST /api/v1/notifications/club/:instanceType/:instanceId` (permiso `notifications:club`, enforcement por `active_assignment`; valida que `instanceType` coincida con el tipo real de la sección o responde `NOTIF_TARGET_TYPE_MISMATCH`).
-- `GET /api/v1/notifications/targets/club` (permiso `notifications:club`; devuelve `{ data: [{ clubId, clubName, sectionId, sectionName, instanceType, instanceId, label }] }` solo para `active_assignment`, ordenado por `label`).
+- El panel envía con `POST /api/v1/admin/notifications/sends/{user,territory,all}` (ver `docs/features/communications.md`). `POST /notifications/send`, `POST /notifications/broadcast` y `GET /notifications/targets/club` se retiraron en sacdia-backend #744.
 
 ### 5.2 Bandeja del usuario
-- `GET /api/v1/notifications/history` — historial paginado para usuario autenticado. Admins ven auditoría; usuario regular ve su bandeja.
+- `GET /api/v1/notifications/history` — bandeja paginada propia de quien llama, para cualquier rol (desde sacdia-backend #744; la auditoría de envíos vive en `/admin/notifications/sends*`).
 - `GET /api/v1/notifications/unread-count` — conteo de `notification_deliveries` con `read_at IS NULL`;
 - `PATCH /api/v1/notifications/read-all`;
 - `PATCH /api/v1/notifications/:deliveryId/read`.
@@ -248,9 +246,7 @@ Servicio: `sacdia-app/lib/core/notifications/push_notification_service.dart`.
 
 ### 11.2 Admin web (Next.js)
 Página: `sacdia-admin/src/app/(dashboard)/dashboard/notifications/page.tsx`.
-- `DirectNotificationForm` (1 usuario);
-- `BroadcastNotificationForm` (todos);
-- `ClubNotificationForm` (por sección), con selector alimentado por `GET /api/v1/notifications/targets/club`; si no hay targets autorizados muestra estado vacío, si falla la carga muestra error específico, y en ambos casos deshabilita el envío.
+- V2 «Lista y hoja» (sacdia-admin #354): pestañas «Envíos» y «Avisos automáticos», y la hoja «Nueva notificación» con «Una persona», «Por territorio y rol» y «Todos» sobre `/api/v1/admin/notifications/*`. Detalle en `docs/features/communications.md`.
 - requiere `requireAdminUser()`.
 
 ---

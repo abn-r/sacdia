@@ -67,9 +67,9 @@ REDIS_URL=redis://default:password@host:port
 El listado vigente está en [ENDPOINTS-LIVE-REFERENCE.md](./ENDPOINTS-LIVE-REFERENCE.md), secciones `Notifications`, `FCM Tokens`, `User Notification Preferences` y `admin-notifications`. Resumen:
 
 - Tokens: `POST/GET /fcm-tokens`, `DELETE /fcm-tokens/by-token`, `DELETE /fcm-tokens/:id`, `GET /fcm-tokens/user/:userId` (owner/admin), `POST /users/me/fcm-tokens`, `DELETE /users/me/fcm-tokens/:tokenId`.
-- Envío: `POST /notifications/send`, `POST /notifications/broadcast`, `POST /notifications/club/:instanceType/:instanceId`, `GET /notifications/targets/club`.
+- Envío: `POST /notifications/club/:instanceType/:instanceId` (app) y `POST /admin/notifications/sends/{user,territory,all}` (panel). `POST /notifications/send`, `POST /notifications/broadcast` y `GET /notifications/targets/club` se retiraron en sacdia-backend #744.
 - Bandeja y preferencias: `GET /notifications/history`, `GET /notifications/unread-count`, `PATCH /notifications/read-all`, `PATCH /notifications/:deliveryId/read`, `GET /notifications/preferences`, `PUT /notifications/preferences/:category`, `GET/PATCH /users/me/notification-preferences`.
-- Admin: `GET /admin/notifications/stats`, `GET/PATCH /admin/notifications/categories`.
+- Admin: `GET /admin/notifications/sends*`, `/audience`, `/destinations`, `/people`, `/auto/:day/:source` y `GET/PATCH /admin/notifications/categories`. `GET /admin/notifications/stats` se retiró en sacdia-backend #744.
 
 ### Variables de entorno
 

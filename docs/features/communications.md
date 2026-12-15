@@ -22,11 +22,8 @@ Notificaciones y Recursos V2 «Lista y hoja» está en `development` (sacdia-bac
 - **Servicios V2**: `src/notifications/audience/notification-audience.service.ts` (resuelve destinatarios y vista previa), `src/notifications/history/notification-history.service.ts` (lista por día, resumen, hoja, destinatarios, grupo automático), `src/notifications/sends/admin-notification-sends.service.ts` (envíos del panel), `src/notifications/notification-chunk-delivery.service.ts` (cuerpo del trabajo `broadcast-chunk`, reutilizado también sin cola fuera de producción). Los predicados sobre `club_role_assignments` viven en `src/common/authorization/notification-audience-scope.ts` (regla de localidad de decisiones de acceso)
 - **Endpoints**:
   - Notificaciones y bandeja:
-    - `POST /api/v1/notifications/send` — Enviar notificacion directa (`notifications:send`, body `{ userId, title, body, data? }`)
-    - `POST /api/v1/notifications/broadcast` — Enviar broadcast global (`notifications:broadcast`)
     - `POST /api/v1/notifications/club/:instanceType/:instanceId` — Enviar a miembros de club con enforcement por `active_assignment` y validación de tipo de sección (`notifications:club`; mismatch responde `NOTIF_TARGET_TYPE_MISMATCH`)
-    - `GET /api/v1/notifications/targets/club` — Listar targets autorizados del actor para envio a club (`notifications:club`, scope por `active_assignment`)
-    - `GET /api/v1/notifications/history` — Historial paginado; admin ve auditoria, usuario regular ve su bandeja autenticada
+    - `GET /api/v1/notifications/history` — Bandeja paginada propia de quien llama, para cualquier rol (H6, sacdia-backend #744)
     - `GET /api/v1/notifications/unread-count` — Conteo de no leidas del usuario autenticado
     - `PATCH /api/v1/notifications/read-all` — Marcar todas como leidas
     - `PATCH /api/v1/notifications/:deliveryId/read` — Marcar una entrega como leida
@@ -40,7 +37,6 @@ Notificaciones y Recursos V2 «Lista y hoja» está en `development` (sacdia-bac
     - `GET /api/v1/admin/notifications/audience`, `/destinations`, `/people` — vista previa de personas, selector de nodos y buscador «Nombre, correo o club»
     - `POST /api/v1/admin/notifications/sends/user`, `/sends/territory`, `/sends/all` — envíos del panel (log síncrono, reparto en trozos de 500)
     - `GET /api/v1/admin/notifications/categories`, `/categories/:category/impact`, `/categories/:category/history` y `PATCH /categories` — avisos automáticos con alcance, impacto e historial auditado
-    - `GET /api/v1/admin/notifications/stats` — Tokens FCM activos/inactivos y tasa de entrega diaria (legado: el panel V2 ya no lo llama; sigue por una ronda, ahora con `notifications:read_history`)
   - FCM tokens:
     - `POST /api/v1/fcm-tokens` — Registrar token FCM legacy
     - `POST /api/v1/users/me/fcm-tokens` — Registrar token FCM propio desde la app
@@ -61,8 +57,8 @@ Notificaciones y Recursos V2 «Lista y hoja» está en `development` (sacdia-bac
   - **Pestaña «Avisos automáticos»** (`?tab=notices`; `?tab=categories` es alias; hoja `?notice=<categoría>`): interruptores globales por categoría con «Reciben hoy», último cambio y «Llega a la app»; grupo «De versiones anteriores» (`investiture`, `validation`, `requests`, `camporees`: ya no se envían y llegan en otra categoría, sin interruptor). Apagar «Llega a la app» pide confirmación con las personas que dejan de recibir (`/impact`), y todo cambio (decisión S4) queda auditado en `audit_logs` con quién, cuándo y qué (`entity_type` `notification_category_settings`, `changes.before/after/affected_people`) y visible en el «Historial de cambios» de la hoja. `defaultEnabled` también cambia a las cuentas sin fila de preferencia y el texto lo dice con la cifra real.
 - **Rutas retiradas**: `/dashboard/configuration/notifications`, `/history` y `/send` se eliminaron (no estaban en el screen catalog y fallaban cerradas para todos salvo `super-admin`). Solo `/dashboard/configuration/notifications/categories` queda, como redirección a `/dashboard/notifications?tab=notices`. `/dashboard/notifications/history` redirige a `/dashboard/notifications`.
 - **Cobertura verificada**:
-  - el panel ya no llama a `POST /notifications/send`, `POST /notifications/broadcast`, `GET /notifications/targets/club` ni `GET /admin/notifications/stats`; esas rutas siguen en el backend por una ronda (retiro pendiente de seguimiento)
-  - el panel no lee `GET /api/v1/notifications/history` (la bandeja de la app sí; el seguimiento H6 pendiente es quitar la rama de auditoría para administradores)
+  - `POST /notifications/send`, `POST /notifications/broadcast`, `GET /notifications/targets/club` y `GET /admin/notifications/stats` se retiraron en sacdia-backend #744; ningún cliente las llamaba
+  - el panel no lee `GET /api/v1/notifications/history`; la bandeja de la app sí, y desde sacdia-backend #744 devuelve a todos su propia bandeja (H6)
   - el envío por club desde la app consume la ruta canónica `POST /api/v1/notifications/club/:instanceType/:instanceId`
 
 - **Invalidacion realtime**: `NotificationsService.sendSilentToSection({ sectionId, resource, action, entityId, actorId })` encola el job `realtime.invalidate` (fire-and-forget; sin Redis se descarta y no crea `notification_logs` ni `notification_deliveries`); el processor envia un FCM data-only (`type: 'cache_invalidate'`) a la seccion, excluyendo al actor. Recursos que se invalidan hoy: `activities` (`ActivitiesService`) y `members` (`ClubsService`, `UnitsService`, `MembershipRequestsService`). En la app lo consume `lib/core/realtime/` detras de `RealtimeFeatureFlags.realtimeInvalidationEnabled`
@@ -103,12 +99,11 @@ Notificaciones y Recursos V2 «Lista y hoja» está en `development` (sacdia-bac
 - **Modo mixto de envio**: con Redis/BullMQ usa cola; sin Redis cae a envio sincrono
 - **Inbox-first**: si FCM no esta configurado o el usuario no tiene tokens, igual se crean `notification_logs` y `notification_deliveries`; solo se omite el push.
 - **Segmentacion por club**: la superficie publica de envio por club hoy se resuelve sobre la instancia activa autorizada del actor (`active_assignment`)
-- **Descubrimiento de targets seguro**: `GET /api/v1/notifications/targets/club` expone solo la instancia activa autorizada y evita listar clubes/secciones fuera de scope.
 - **Envíos del panel**: crean el `notification_logs` de forma síncrona (para abrir su hoja) y encolan trozos de 500 con el trabajo `broadcast-chunk` ya existente. Sin cola, en producción responde 503 `NOTIF_BROADCAST_QUEUE_UNAVAILABLE`; fuera de producción el trozo corre en línea. Las fuentes `admin:*` son obligatorias: las preferencias no las filtran. El cuerpo es texto simple, sin `data`. Los destinatarios pasan por `ClubDataRecipientsService.filterClubDataRecipients` igual que el envío a club.
 - **«Consejeros»** = rol de club `counselor` solamente (no `instructor`); «Directivas» = director, subdirector, secretario, tesorero y secretario-tesorero; «Padres o tutores» = tutores con vínculo activo de los dependientes de la membresía.
 - **Categorías**: las categorías de recursos y las de avisos son listas globales distintas; los interruptores de aviso valen para todo el sistema y se aplican al momento.
 - **RBAC efectivo**: `notifications:send` y `notifications:broadcast` quedan en roles globales admin/assistant-admin/super-admin por wildcard del seed y `notifications:read_history` ya se exige en todas las lecturas de `/admin/notifications/*`; `notifications:club` se otorga a liderazgo de sección (`secretary`, `secretary-treasurer`, `deputy-director`, `director`) y se vuelve exacto por `active_assignment`.
-- **Historial sin permiso de envío**: `GET /notifications/history` solo requiere JWT; usuario regular ve su bandeja y admin ve auditoría según scope.
+- **Historial sin permiso de envío**: `GET /notifications/history` solo requiere JWT; cada usuario, administradores incluidos, ve solo su propia bandeja.
 
 ## Matriz envio -> destinatarios
 
@@ -129,9 +124,8 @@ El correo de presentación y el recordatorio no pasan por esta bandeja. Salen po
 
 ## Gaps y pendientes
 
-- **Scope admin resuelto en historial**: `GET /notifications/history` filtra auditoria administrativa por territorio/scope del caller; `super_admin` conserva la vista completa
+- **Historial solo de bandeja**: desde sacdia-backend #744 `GET /notifications/history` ya no expone auditoría a administradores; la auditoría de envíos es `/admin/notifications/sends*`, con recorte territorial
 - **Sin programacion**: No hay scheduling de notificaciones futuras
-- **Seguimientos abiertos**: retirar `POST /notifications/send|broadcast`, `GET /notifications/targets/club` y `GET /admin/notifications/stats` cuando ningún cliente los llame; quitar la rama de auditoría de `GET /notifications/history` para administradores (cada usuario ve su propia bandeja)
 - **Sin UI expuesta para preferencias/unread en admin**: esas superficies hoy se consumen principalmente desde la app/self-service
 - **Targeting por rol**: resuelto para el panel con «Por territorio y rol» (cuatro audiencias fijas); no hay audiencias a medida
 
