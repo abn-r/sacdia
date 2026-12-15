@@ -295,7 +295,7 @@ Hallazgos verificados en código. Ordenados por impacto en el onboarding de un a
 16. `scoring_categories` de unión y campo: los componentes `union-scoring-categories-tab.tsx` y `local-field-scoring-categories-tab.tsx` existen pero no están montados en ninguna página.
 17. `/dashboard/rbac/user-permissions` existe pero no tiene entrada en el sidebar ni enlace entrante.
 18. `investiture_config` (legacy) sin editor y sus rutas responden 410; correcto, pero `permissions.seed.sql` sigue sembrando `investiture_config:*`.
-19. Roles referenciados por nombre que **no existen**: `sub-director`, `directora`, `subdirector`, `secretario`, `tesorero` en `member-of-month.service.ts`, `annual-reports.service.ts`, `monthly-reports.service.ts`. La "directiva" de esos reportes sale vacía. Es un bug de código, no de datos.
+19. ~~Roles referenciados por nombre que **no existen** (`sub-director`, `directora`, `subdirector`, `secretario`, `tesorero`).~~ Corregido: los informes ya no los usan y Miembro del mes usa `director` y `deputy-director` (sacdia-backend #738).
 
 ### 3.4 Propuesta de reorganización (para discutir)
 

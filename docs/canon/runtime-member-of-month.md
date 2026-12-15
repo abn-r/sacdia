@@ -97,7 +97,7 @@ Servicio: `sacdia-backend/src/member-of-month/member-of-month.service.ts`.
 - Endpoint: `POST /api/v1/clubs/:clubId/sections/:sectionId/member-of-month/evaluate` (`member-of-month.controller.ts:77`).
 - Body: `{ month, year }`.
 - Guard: `JwtAuthGuard` + `PermissionsGuard` + `@AuthorizationResource({ type: 'club', clubIdParam: 'clubId' })`.
-- Validación adicional: `assertIsDirector` (`service.ts:443`) — solo director, sub-director, secretario o directora activos de la sección pueden disparar.
+- Validación adicional: `assertIsDirector` — solo el director o el subdirector (`deputy-director`) con cargo activo en la sección pueden disparar; si no, `403 MOM_FORBIDDEN` (sacdia-backend #738). La misma lista decide qué directivos reciben el aviso de los ganadores.
 - Rate limit: 5 requests por minuto.
 - Mismo universo que la automática: si la sección no opera el mes (sin inscripción `active` o `closed` del año ni informe mensual del mes), responde `409 MOM_SECTION_NOT_OPERATING` y no escribe nada (sacdia-backend #734).
 - Registra la evaluación con `source = 'manual'` y `evaluated_by`.
@@ -124,11 +124,11 @@ Permisos vigentes (dominio propio, migrados desde `units:*` en 2026-04-22):
 
 - `mom:read` — consulta de ganadores vigentes e historial por sección;
 - `mom:supervise` — supervisión multi-sección (admin y coordinadores por `club_section_ids`; roles territoriales de campo/unión/DIA);
-- `mom:evaluate` — disparar evaluación manual (mantiene validación adicional de rol director activo en la sección).
+- `mom:evaluate` — disparar evaluación manual (mantiene validación adicional de director o subdirector activo en la sección).
 
 Distribución inicial tras migración:
 - `mom:read` — todos los roles de club (member, counselor, secretary, treasurer, secretary-treasurer, deputy-director, director) + globales field-level+ (assistant-lf y copias JOIN) + admin/super-admin.
-- `mom:evaluate` — mismo listado que `mom:read` excepto `member` (evaluación manual requiere rol con `units:update` histórico).
+- `mom:evaluate` — desde sacdia-backend #738, solo `director` y `deputy-director` entre los roles de club, más admin, assistant-admin y super-admin (que tienen todos los permisos no destructivos). La migración `20261215120000_mom_evaluate_section_directors_only` se lo quitó a counselor, secretary, treasurer, secretary-treasurer, assistant-lf y sus copias (director-lf, director-union, assistant-union, director-dia, assistant-dia).
 - `mom:supervise` — globales field-level+ (assistant-lf, director-lf, assistant-union, director-union, assistant-dia, director-dia) + admin/super-admin + `coordinator`/`zone-coordinator`/`general-coordinator` (alcance por `coordinator_assignments`, no por campo local).
 
 El permiso anterior `units:read`/`units:update` ya no rige en los 4 handlers de MoM. La migración es cambio duro (sin compat window) porque el seed otorga `mom:*` a todos los roles que tenían `units:*` antes de que los handlers conmuten — garantizando continuidad de acceso sin ventana de deprecación necesaria.
