@@ -8,16 +8,16 @@ Fuente: Reality Matrix + Canon verification
 
 ## Reportes, Miembro del mes y Cierre de año V2: seguimientos (2026-12-14)
 
-**Estado: ABIERTA. En `development` (sacdia-backend #733, sacdia-admin #349, sacdia-app #332).** El cambio quita el cierre manual del año, entrega el informe del mes de cierre el día E+1 y lleva los trimestres al año eclesiástico. Quedan estos seguimientos:
+**Estado: CERRADA (2026-12-15). En `development` (sacdia-backend #733, sacdia-admin #349, sacdia-app #332).** El cambio quita el cierre manual del año, entrega el informe del mes de cierre el día E+1 y lleva los trimestres al año eclesiástico. Sus seguimientos, todos cerrados:
 
 | # | Seguimiento | Estado en el código | Qué falta |
 |---|---|---|---|
 | R1 | Puntaje de evidencia de carpetas (`evidence-score.ts`, `rankings.service.ts`) | **Cerrado (sacdia-backend #734).** Lee `annual_folder_section_evaluations` de las carpetas anuales del club en el año: `VALIDATED / (VALIDATED + REJECTED)`; `PENDING`, `SUBMITTED` y `PREAPPROVED_LF` cuentan como pendientes y `CLOSED_YEAR` queda fuera | — |
 | R2 | Evaluación manual de Miembro del mes (`POST /clubs/:clubId/sections/:sectionId/member-of-month/evaluate`) | **Cerrado (sacdia-backend #738).** La disparan el director y el subdirector (`deputy-director`) activos de la sección, solo si la sección opera el mes (`409 MOM_SECTION_NOT_OPERATING`, sacdia-backend #734). La semilla y la migración `20261215120000_mom_evaluate_section_directors_only` dejan `mom:evaluate` a esos dos roles de club y a admin, asistente de admin y super-admin | — |
 | R3 | `sacdia-api-spec.json` | **Cerrado (sacdia-backend #736).** Regenerado desde `development`: 763 rutas, con las nuevas y sin las retiradas (`POST /year-end/:yearId/close`, `GET /year-end/:yearId/preview`) | — |
-| R4 | `quarter_to_freeze` de `GET /year-end/overview` | Fijo en el trimestre 4; el desglose por unión no trae totales de carpetas ni de informes | Decidir si el panel los necesita |
+| R4 | `quarter_to_freeze` de `GET /year-end/overview` | **Cerrado sin cambios (decisión del 2026-12-15).** El trimestre 4 siempre es el último: los trimestres cuentan desde el inicio del año eclesiástico, que tiene 12 meses. El desglose por unión ya muestra en cada grupo la cifra en la que se puede actuar (secciones activas, inscripciones, carpetas sin evaluar); los informes anual y trimestral por congelar quedan como total del territorio | — |
 | R5 | Cumplimiento (`GET /reports/compliance`) | **Cerrado (sacdia-backend #742).** La regla de «qué meses debe una sección» vive solo en `owedMonthsOf` (`operating-sections.ts`). La usan `loadOwedMonths` (cumplimiento, informes trimestral y anual) y las filas trimestrales y anuales de la pantalla de entrega (`loadPeriodicRows`), que ya no tiene copia propia. Los conteos mensuales del cumplimiento recorren las inscripciones del año, pero solo cuentan los meses que la sección debe (sacdia-backend #733) | — |
-| R6 | Chip «Sin evaluar» de Miembro del mes | Provisional, detrás de `SHOW_NOT_EVALUATED` en `delivery-model.ts` | Confirmar el texto y quitar la bandera |
+| R6 | Chip «Sin evaluar» de Miembro del mes | **Cerrado (sacdia-admin #356).** Textos confirmados: «Sin evaluar», «{count} sin evaluar», «Sin evaluación registrada» y «Este mes no se evaluó a tiempo.». La bandera `SHOW_NOT_EVALUATED` se quitó | — |
 | R7 | Migraciones `20261214121000`, `20261214122000`, `20261214123000` y `20261214130000` | **Cerrado.** Aplicadas a mano con `psql` en las tres ramas de Neon (development, staging y production) | — |
 | R8 | Primer cierre en producción | Con 2026 activo y 2027 creado, el primer cierre corre a las 00:00 del 1 de enero de 2027 (México); los avisos previos caen alrededor del 1 y el 24 de diciembre | **Cerrado.** Al 2026-12-15, las tres ramas de Neon tienen 2026 activo y 2027 creado |
 

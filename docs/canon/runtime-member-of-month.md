@@ -170,7 +170,7 @@ Página: `sacdia-admin/src/app/(dashboard)/dashboard/member-of-month/page.tsx` (
 
 - URL: `?period=YYYY-MM&scope=<nivel>:<id>&view=attention&open=<sectionId>`;
 - resumen de cobertura por territorio (`GET /member-of-month/admin/coverage`), filas por sección (`GET /member-of-month/admin/sections`) y hoja con el historial (`GET /member-of-month/admin/sections/:sectionId/history`);
-- chips «Ganador», «Empate», «Sin puntos» (`none`: evaluada, sin puntos), «Pendiente» y «Sin evaluar» (`not_evaluated`: venció sin fila; provisional detrás de `SHOW_NOT_EVALUATED`);
+- chips «Ganador», «Empate», «Sin puntos» (`none`: evaluada, sin puntos), «Pendiente» y «Sin evaluar» (`not_evaluated`: venció sin fila);
 - no hay «Re-evaluar»: la pantalla anterior y su `EvaluateDialog` se retiraron. `GET /member-of-month/admin/list` queda en el backend sin uso en el panel;
 - el coordinador la ve como «Tus secciones».
 

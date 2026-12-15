@@ -47,7 +47,7 @@ La feature combina consulta del ganador vigente, historial paginado, evaluacion 
   - la tabla persiste `notified=true` solo para ganadores notificados exitosamente
 
 ### Admin
-- **Pantalla `/dashboard/member-of-month`** (`mom:supervise`): tablero por territorio con los conteos de cobertura (ganador, empate, sin puntos, pendiente, sin evaluar, sin notificar), filas por sección y hoja con el historial de la sección. Chips: «Ganador», «Empate», «Sin puntos», «Pendiente» y «Sin evaluar» (este último es provisional, detrás de `SHOW_NOT_EVALUATED` en `delivery-model.ts`). Los coordinadores la ven como «Tus secciones».
+- **Pantalla `/dashboard/member-of-month`** (`mom:supervise`): tablero por territorio con los conteos de cobertura (ganador, empate, sin puntos, pendiente, sin evaluar, sin notificar), filas por sección y hoja con el historial de la sección. Chips: «Ganador», «Empate», «Sin puntos», «Pendiente» y «Sin evaluar». Los coordinadores la ven como «Tus secciones».
 - El panel no ofrece «Volver a evaluar». Se retiraron los componentes y las claves de i18n de la pantalla anterior (`GET /member-of-month/admin/list` sigue en el backend, pero el panel ya no lo usa).
 - **Lectura por sección**: `MemberOfMonthCard` dentro de `ClubSectionsPanel` muestra ganador actual e historial. El diálogo de evaluación manual sigue montándose con `isDirector={false}`: el admin está en modo lectura.
 
