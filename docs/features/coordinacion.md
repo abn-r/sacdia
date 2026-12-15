@@ -2,6 +2,8 @@
 
 **Estado**: IMPLEMENTADO (backend `admin/coordination` + `coordination/me/scope`, admin `/dashboard/coordination`, app `lib/features/coordinator`; pendientes menores en «Gaps y pendientes»)
 
+**Coordinación V2, fase 2** (pantalla «Cobertura por zona», lecturas de cobertura y candidatos, terminar y reemplazar asignaciones, zona inactiva que libera distritos): en `development` (sacdia-backend #735 y sacdia-admin #351). La app no cambia: `GET /coordination/me/scope` y los tipos de asignación quedan igual.
+
 ## Descripción de dominio
 
 La coordinación es el modelo institucional mediante el cual un campo local
@@ -33,6 +35,10 @@ La unidad final de autoridad es `club_sections`.
    únicamente si la zona, el vínculo zona-distrito, el **distrito**, el club y la
    sección están activos. Un distrito desactivado deja de dar cobertura `ZONE`
    (`GENERAL` no cambia: es todo el campo local). Ver `docs/canon/runtime-coordination.md`.
+   Una zona inactiva no posee distritos: desactivarla libera los suyos en la
+   misma transacción, reactivarla la deja sin distritos y no se pueden agregar
+   distritos a una zona inactiva (409 `zone_inactive`). El nombre de una zona es
+   único dentro del campo local (409 `zone_name_taken`).
 4. Un campo local no puede tener más de un coordinador general activo.
 5. Un coordinador de zona se asigna por zona + tipo/sección de club.
 6. El sistema debe soportar asignaciones directas por `club_section`.
@@ -43,12 +49,47 @@ La unidad final de autoridad es `club_sections`.
    activos del usuario.
 10. El alcance efectivo del coordinador debe resolverse en backend y expresarse
     como `club_section_ids`.
+11. Una asignación no se borra: se **termina** con una fecha de fin y queda como
+    historial. Terminar una programada la cancela; terminar con fecha futura la
+    deja vigente hasta ese día.
+12. **Reemplazar** a un coordinador termina su asignación hoy y crea otra, con el
+    mismo alcance, para otra persona, en una sola transacción.
+13. Solo una asignación vigente retiene un cupo (general del campo, zona + tipo de
+    club, sección). Al crear o reactivar, las vencidas del mismo cupo se apagan
+    antes. Si el cupo sigue ocupado: 409 con `reason` y el `holder_assignment_id`
+    del titular.
+14. La persona asignada debe ser del mismo campo local (`users.local_field_id`),
+    salvo que quien asigna sea `super-admin` (400 `user_local_field_mismatch`).
+15. **Estado de una asignación** (derivado en backend, campo `status`):
+    `current` (activa, ya empezó y no ha terminado), `scheduled` (activa, empieza
+    después de hoy) y `ended` (inactiva o con fin anterior a hoy). Hoy es la fecha
+    UTC.
+16. **Cobertura de una sección** (campo `coverage`, solo con asignaciones
+    `current` y la regla de territorio activo): `covered` (la cubre una `ZONE` o
+    una `SECTION`), `general_only` (solo la cubre el `GENERAL` del campo) y `none`.
 
 ## Superficie esperada
 
 ### Backend
 
 - Módulo de coordinación para zonas y asignaciones: `CoordinationModule`.
+- Coordinación V2, bajo `/api/v1/admin/coordination` y `coordination:manage` (sin
+  permisos nuevos; detalle en `docs/api/ENDPOINTS-LIVE-REFERENCE.md`):
+  - `GET local-fields/:localFieldId/coverage`: una llamada con todo lo que pinta la
+    pantalla de un campo (resumen, zonas, distritos, secciones con su cobertura,
+    asignaciones de todos los estados y personas sin asignar).
+  - `GET coverage`: resumen entre los campos que el actor alcanza (sin parámetros)
+    para unión, división y administración. Sin territorio devuelve `{ fields: [] }`.
+  - `GET local-fields/:localFieldId/candidates`: personas con rol de coordinador;
+    `q` busca por palabras sin distinguir mayúsculas ni acentos; tope 50;
+    `all_fields` solo para `super-admin`.
+  - `PUT zones/:zoneId/districts`: deja exactamente esos distritos en la zona.
+  - `POST assignments/:assignmentId/end` y `POST assignments/:assignmentId/replace`.
+  - `POST local-fields/:localFieldId/zones` acepta `district_ids`.
+  - Los errores de coordinación llevan `reason` en `data` del error (antes no
+    llegaba al cliente).
+- El cálculo de cobertura en memoria usa `assignmentCoversSection()`, gemelo del
+  resolver de alcance (`src/common/authorization/coordinator-section-scope.ts`).
 - Resolver común `coordinator_scope(user_id)` expuesto como
   `GET /api/v1/coordination/me/scope`.
 - Cola de fichas de consentimiento de menores: `GET /api/v1/coordination/me/consent-pending`
@@ -68,17 +109,33 @@ La unidad final de autoridad es `club_sections`.
 
 ### Admin Web
 
-- Pantalla `/dashboard/coordination` implementada para administrar zonas y
-  coordinadores por campo local.
-- Requiere rol institucional administrativo y permiso efectivo
-  `coordination:manage`; los roles de coordinador runtime no administran este
-  panel.
-- Creación/activación de zonas.
-- Asociación de distritos a zonas.
-- Asignación general, por zona + sección y directa por sección.
-- Migración de coordinadores legacy (rol + `users.local_field_id`) a una
-  asignación `GENERAL` por campo, con dry-run por defecto.
-- La vista consume los endpoints `/api/v1/admin/coordination/*`.
+- Pantalla `/dashboard/coordination` rediseñada como «Cobertura por zona» (V2,
+  sacdia-admin #351). Responde qué secciones del campo tienen coordinador
+  cercano y quién es.
+- Entrada sin cambios: el menú usa `users.manage_in_scope` + `coordination:manage`;
+  escribir pide la capacidad `coordination.manage` y, por campo, `can_manage`
+  del API. Unión y división leen en solo lectura («Solo lectura. Lo configura el
+  campo local.»). Los roles de coordinador no administran este panel.
+- Campo local: campo de resumen «Cobertura de <campo>» (Con coordinador · Solo
+  todo el campo · Sin coordinador, y quién coordina todo el campo); un grupo por
+  zona activa con el tipo de club × persona y el hueco como «Asignar»; grupos
+  «Sin zona», «Secciones con coordinador propio» y «Zonas inactivas». Pestaña
+  «Personas»: vigentes y anteriores, y quién tiene el rol sin asignación.
+- Unión, división, administración y super-admin empiezan en la tabla de campos
+  (`GET /admin/coordination/coverage`) y bajan a un campo con migas.
+- Asignar: el diálogo llega rellenado desde el cupo tocado, busca personas en el
+  servidor (`candidates`, sin distinguir acentos), marca el cupo ocupado con
+  quién lo tiene y ofrece «Reemplazar» (`replace`). «Terminar» pide hoy u otra
+  fecha (`end`). «Editar fechas» puede quitar la fecha de fin (`end_date: null`).
+- Zonas: se crean con sus distritos (multiselección; los ocupados salen
+  deshabilitados con su zona), se editan con `PUT .../districts` y al
+  desactivarse liberan sus distritos.
+- Cada `reason` de error tiene texto propio. El backfill de coordinadores legacy
+  (`POST .../backfill`, `dry_run` por defecto) solo aparece como sugerencia
+  «Asignar todo el campo a…» cuando el campo no tiene a nadie para todo el campo
+  y hay personas con el rol sin asignación.
+- Un solo namespace i18n `coordination` (salen `coordinationAdmin` y
+  `people.community.coordination`).
 
 ### App Móvil
 
@@ -130,7 +187,6 @@ Un usuario con rol global de coordinación (`coordinator`, `zone-coordinator` o 
 
 ## Gaps y pendientes
 
-- Completar vistas de cobertura agregada por coordinador si se requiere más detalle que la lista de asignaciones.
 - Evaluar si en el futuro conviene agregar un endpoint específico de clubes bajo coordinación; por ahora la app deriva clubes desde `sections` en `coordination/me/scope`.
 - El backfill solo crea `GENERAL`. Zonas y asignaciones `ZONE`/`SECTION` siguen siendo carga manual: no hay datos de zona/distrito confiables para inferirlas.
 - El dashboard de campo local solo queda habilitado para coordinadores con asignación `GENERAL`.
