@@ -63,7 +63,7 @@ El módulo incluye:
 
 ### Categorías: una lista global (decisión S3)
 
-Las categorías son las mismas para todos los territorios. Solo `super-admin`, `admin` y `assistant-admin` las crean y editan (o desactivan); borran `super-admin` y `admin` (`assistant-admin` nunca borra). Los seis roles territoriales (`director-lf`, `assistant-lf`, `director-union`, `assistant-union`, `director-dia`, `assistant-dia`) conservan solo `resource_categories:read`: las usan al subir. Migración de datos `20261215120000_resource_categories_system_only` y el mismo cambio en `prisma/seeds/role-permissions.seed.sql`; las claves de permiso no cambian, así que no hay que subir las variables de contrato entre repos. El borrado es definitivo cuando no hay recursos activos y libera el nombre único.
+Las categorías son las mismas para todos los territorios. Solo `super-admin`, `admin` y `assistant-admin` las crean y editan (o desactivan); borran `super-admin` y `admin` (`assistant-admin` nunca borra). Los seis roles territoriales (`director-lf`, `assistant-lf`, `director-union`, `assistant-union`, `director-dia`, `assistant-dia`) conservan solo `resource_categories:read`: las usan al subir. Migración de datos `20261215121000_resource_categories_system_only` y el mismo cambio en `prisma/seeds/role-permissions.seed.sql`; las claves de permiso no cambian, así que no hay que subir las variables de contrato entre repos. El borrado es definitivo cuando no hay recursos activos y libera el nombre único.
 
 ---
 
