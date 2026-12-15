@@ -12,8 +12,8 @@ Fuente: Reality Matrix + Canon verification
 
 | # | Seguimiento | Estado en el código | Qué falta |
 |---|---|---|---|
-| R1 | Puntaje de evidencia de carpetas (`evidence-score.ts`, `rankings.service.ts`) | Sigue leyendo las tablas legadas `folders_section_records`; el cierre de año las ignora (D4) | Decidir si el puntaje pasa al modelo de carpeta anual vigente; en un año nuevo da 0 |
-| R2 | Evaluación manual de Miembro del mes (`POST /clubs/:clubId/sections/:sectionId/member-of-month/evaluate`) | La hace solo el director, con `source = 'manual'`, y no se limita al universo de secciones que operan ese mes (la semilla de permisos y el servicio tampoco coinciden en quién puede) | Decidir si se restringe al universo y quién la puede disparar |
+| R1 | Puntaje de evidencia de carpetas (`evidence-score.ts`, `rankings.service.ts`) | **Cerrado (sacdia-backend #734).** Lee `annual_folder_section_evaluations` de las carpetas anuales del club en el año: `VALIDATED / (VALIDATED + REJECTED)`; `PENDING`, `SUBMITTED` y `PREAPPROVED_LF` cuentan como pendientes y `CLOSED_YEAR` queda fuera | — |
+| R2 | Evaluación manual de Miembro del mes (`POST /clubs/:clubId/sections/:sectionId/member-of-month/evaluate`) | La hace solo el director, con `source = 'manual'`. Desde sacdia-backend #734 se limita al universo de secciones que operan el mes (`409 MOM_SECTION_NOT_OPERATING`). La semilla de permisos y el servicio siguen sin coincidir en quién puede | Decidir quién la puede disparar |
 | R3 | `sacdia-api-spec.json` | No se regeneró con las rutas nuevas ni con las retiradas (`POST /year-end/:yearId/close`, `GET /year-end/:yearId/preview`) | Regenerarlo en la ronda de documentación |
 | R4 | `quarter_to_freeze` de `GET /year-end/overview` | Fijo en el trimestre 4; el desglose por unión no trae totales de carpetas ni de informes | Decidir si el panel los necesita |
 | R5 | Cumplimiento (`GET /reports/compliance`) | Los conteos mensuales aún salen de las inscripciones, y `loadPeriodicRows` mantiene su propia copia de la regla de «qué sección debe un informe» | Llevarlos al universo compartido de `operating-sections.ts` |

@@ -293,7 +293,7 @@ El composite ranking combina cuatro criterios institucionales en un único índi
 | **Carpeta Anual de Evidencias** | `folder_score_pct` | Porcentaje de puntos obtenidos sobre el total de la Carpeta Anual de Evidencias evaluada |
 | **Finanzas** | `finance_score_pct` | Proporción de meses (sobre 12) en los que el club registró al menos un movimiento antes del cierre automático del mes. Los movimientos creados después del cierre no cuentan. |
 | **Camporee** | `camporee_score_pct` | Porcentaje de puntos oficiales obtenidos por la sección en eventos de camporee puntuables activos: `sum(camporee_event_section_results.total_awarded_points) / sum(camporee_events.max_points)` |
-| **Evidencias** | `evidence_score_pct` | Proporción de evidencias de carpeta en estado `VALIDATED` sobre el total de evaluadas (pending excluidos) |
+| **Evidencias** | `evidence_score_pct` | Proporción de secciones de la carpeta anual en `VALIDATED` sobre las decididas (`VALIDATED` + `REJECTED`), contando todas las carpetas del club en el año (`annual_folder_section_evaluations`, sacdia-backend #734). `PENDING`, `SUBMITTED` y `PREAPPROVED_LF` quedan fuera como pendientes; `CLOSED_YEAR` también queda fuera |
 
 ### Pesos
 
