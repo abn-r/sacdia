@@ -99,7 +99,8 @@ Servicio: `sacdia-backend/src/member-of-month/member-of-month.service.ts`.
 - Guard: `JwtAuthGuard` + `PermissionsGuard` + `@AuthorizationResource({ type: 'club', clubIdParam: 'clubId' })`.
 - Validación adicional: `assertIsDirector` (`service.ts:443`) — solo director, sub-director, secretario o directora activos de la sección pueden disparar.
 - Rate limit: 5 requests por minuto.
-- Registra la evaluación con `source = 'manual'` y `evaluated_by`; no se limita al universo de secciones que operan (ver `docs/audit/DECISIONS-PENDING.md`).
+- Mismo universo que la automática: si la sección no opera el mes (sin inscripción `active` o `closed` del año ni informe mensual del mes), responde `409 MOM_SECTION_NOT_OPERATING` y no escribe nada (sacdia-backend #734).
+- Registra la evaluación con `source = 'manual'` y `evaluated_by`.
 
 ### 5.3 Idempotencia
 
