@@ -26,7 +26,7 @@ La feature combina consulta del ganador vigente, historial paginado, evaluacion 
 - **Permisos y reglas** (migrados a dominio propio 2026-04-22):
   - lectura por seccion requiere `mom:read`
   - supervision multi-seccion (endpoint admin/list) requiere `mom:supervise`
-  - evaluacion manual requiere `mom:evaluate`, throttle de `5` requests por minuto y validacion adicional de rol director/sub-director/directora activo en la seccion; registra la fila con `source = 'manual'` y **no** se limita al universo de secciones que operan
+  - evaluacion manual requiere `mom:evaluate`, throttle de `5` requests por minuto y validacion adicional de director o subdirector (`deputy-director`) activo en la seccion (sacdia-backend #738); registra la fila con `source = 'manual'` y solo corre en secciones que operan el mes (`409 MOM_SECTION_NOT_OPERATING`, sacdia-backend #734)
   - la evaluacion es idempotente: borra e inserta de nuevo el periodo antes de persistir ganadores; si la reevaluacion no encuentra scores, tambien borra ganadores previos del periodo
   - la agregacion suma solo `weekly_record_scores.points`; columnas legacy como `attendance` y `punctuality` no participan en el total
   - si coexisten registros legacy `unit_id = null` y registros nuevos con unidad para el mismo usuario/semana/anio, se prefiere el registro con `unit_id` para evitar doble conteo
