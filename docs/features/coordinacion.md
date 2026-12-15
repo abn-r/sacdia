@@ -78,7 +78,7 @@ La unidad final de autoridad es `club_sections`.
   - `GET local-fields/:localFieldId/coverage`: una llamada con todo lo que pinta la
     pantalla de un campo (resumen, zonas, distritos, secciones con su cobertura,
     asignaciones de todos los estados y personas sin asignar).
-  - `GET coverage`: resumen entre campos (`union_id` y `division_id` opcionales)
+  - `GET coverage`: resumen entre los campos que el actor alcanza (sin parámetros)
     para unión, división y administración. Sin territorio devuelve `{ fields: [] }`.
   - `GET local-fields/:localFieldId/candidates`: personas con rol de coordinador;
     `q` busca por palabras sin distinguir mayúsculas ni acentos; tope 50;
