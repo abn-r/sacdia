@@ -47,6 +47,14 @@ Una zona no agrupa clubes directamente. Los clubes entran por la cadena:
 zone -> districts -> churches -> clubs -> club_sections
 ```
 
+Una zona inactiva no posee distritos. Desactivarla apaga sus membresías en la
+misma transacción y libera los distritos para otra zona; reactivarla la deja sin
+distritos. No se pueden agregar distritos a una zona inactiva (409
+`zone_inactive`). El nombre de la zona es único dentro del campo local (409
+`zone_name_taken`). La migración `20261214140000_coordination_inactive_zone_frees_districts`
+liberó los distritos de las zonas que ya estaban inactivas (en `development`,
+sacdia-backend #735).
+
 ### Coordinador general
 
 Un campo local puede tener máximo un coordinador general activo.
@@ -123,6 +131,53 @@ Los roles globales compatibles para habilitar la superficie de coordinación son
 - `general-coordinator`
 
 El rol habilita acceso; la asignación define el alcance operativo real.
+
+### Ciclo de vida de una asignación
+
+El backend deriva el campo `status` de cada asignación (el día es el día UTC):
+
+| `status` | Cuándo |
+|---|---|
+| `current` | activa, con `start_date` de hoy o anterior y `end_date` nula o de hoy en adelante |
+| `scheduled` | activa y con `start_date` posterior a hoy |
+| `ended` | `active = false`, o `end_date` anterior a hoy |
+
+Una asignación no se borra: se termina y queda como historial.
+
+- **Terminar** (`POST .../assignments/:assignmentId/end`): con `end_date` de hoy o
+  anterior la cierra en esa fecha; con una fecha futura sigue vigente hasta
+  entonces; una programada se cancela. Una ya terminada responde 409
+  `assignment_already_ended`.
+- **Reemplazar** (`POST .../assignments/:assignmentId/replace`): en una
+  transacción termina la anterior con fecha de hoy y crea otra con el mismo
+  alcance (tipo, zona, tipo de club, sección) para otra persona.
+- **El cupo lo retiene solo una asignación vigente.** Al crear o reactivar, el
+  backend apaga antes las filas activas del mismo cupo con `end_date` vencida.
+  Si el cupo sigue ocupado: 409 con `reason` `general_slot_taken`,
+  `zone_type_slot_taken` o `section_slot_taken`, y `holder_assignment_id` del
+  titular.
+- **Mismo campo**: la persona asignada debe tener `users.local_field_id` igual al
+  campo de la asignación, salvo que quien asigna sea `super-admin` (400
+  `user_local_field_mismatch`). Al editar una asignación solo se evalúa si
+  cambia `user_id`.
+
+### Cobertura por sección
+
+La lectura de cobertura clasifica cada sección activa de un campo local según las
+asignaciones `current`, con la misma regla de territorio activo de más abajo:
+
+| `coverage` | Significado |
+|---|---|
+| `covered` | la cubre una asignación `ZONE` o `SECTION` vigente |
+| `general_only` | no la cubre `ZONE` ni `SECTION`, pero el campo tiene un `GENERAL` vigente |
+| `none` | ninguna asignación vigente la cubre |
+
+El cálculo en memoria vive en `assignmentCoversSection()`
+(`src/common/authorization/coordinator-section-scope.ts`), gemelo de
+`resolveCoordinatorAssignmentSectionIds` y de `coordinatorScopeIncludesSection`
+para los lectores que ya cargaron todas las secciones y vínculos zona-distrito
+del campo. Quien llama le pasa solo secciones activas y vínculos de zonas
+activas; las fechas las filtra con `activeCoordinatorAssignmentWhere`.
 
 La administración de zonas y asignaciones no queda habilitada por esos roles de
 coordinador runtime. El panel administrativo y los endpoints
@@ -232,6 +287,8 @@ decisión explícita separada.
   local sin mirar distritos.
 - Un distrito activo no debe pertenecer a más de una zona activa del mismo campo
   local.
+- Una zona inactiva no tiene distritos activos.
+- Solo una asignación vigente retiene un cupo; las vencidas no lo bloquean.
 - La app móvil debe respetar multirol: si el usuario es director y coordinador,
   debe ver ambas superficies.
 

@@ -746,7 +746,7 @@ Migración `20261110120000_role_requirements_service_credentials` (SQL escrito a
 ### Coordinación institucional
 
 - `coordination_zones` modela zonas creadas por campo local para agrupar distritos.
-- `coordination_zone_districts` asocia distritos a zonas y mantiene una unicidad activa por distrito para evitar doble cobertura operativa.
+- `coordination_zone_districts` asocia distritos a zonas y mantiene una unicidad activa por distrito para evitar doble cobertura operativa. Una zona inactiva no tiene membresías activas: desactivarla apaga las suyas en la misma transacción (en `development`, sacdia-backend #735), y agregar un distrito a una zona inactiva responde 409 `zone_inactive`.
 - `coordinator_assignments` define autoridad real con `assignment_type` (`GENERAL`, `ZONE`, `SECTION`):
   - `GENERAL`: un coordinador general activo por campo local.
   - `ZONE`: un coordinador por zona + `club_type_id`.
@@ -1346,6 +1346,7 @@ Define el presupuesto de puntos por componente dentro de un eje anual:
 
 ## Migraciones recientes
 
+- `20261214140000_coordination_inactive_zone_frees_districts` - En `development` (sacdia-backend #735). Solo DML, sin cambio de esquema e idempotente: pone `active = false` en las filas de `coordination_zone_districts` que siguen activas bajo una zona con `active = false`, para liberar sus distritos (el índice único de membresías activas los mantenía bloqueados). Se aplica a mano con `psql` en cada rama de Neon.
 - `20261214121000_member_of_month_evaluations` - En `development` (sacdia-backend #733). Crea `member_of_month_evaluations` con su única `(club_section_id, year, month)`. Se aplica a mano con `psql` en cada rama de Neon.
 - `20261214122000_monthly_reports_delivered_via` - En `development` (sacdia-backend #733). Añade `monthly_reports.delivered_via` (`cut`, `year_end`, `manual`, `user`). Se aplica a mano con `psql`.
 - `20261214123000_quarterly_reports_ecclesiastical_quarter` - En `development` (sacdia-backend #733). Añade `quarterly_reports.ecclesiastical_year_id` (NOT NULL, FK), renumera `quarter` para que T1 empiece en el `start_date` del año eclesiástico (solo cambia en años que no empiezan en enero), cambia la única a `(club_section_id, ecclesiastical_year_id, quarter)` y reemplaza los índices; añade `recalculated_at` y `recalculated_by` a las tablas trimestral y anual. Su precondición son cuatro comprobaciones SQL que deben dar cero filas. Se aplica a mano con `psql`.
