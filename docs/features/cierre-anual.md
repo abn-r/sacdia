@@ -123,6 +123,4 @@ Sin pantalla propia. La app refleja el resultado en el estado de inscripción an
 
 ## Gaps y pendientes
 
-- La evidencia de carpeta que cuenta para el puntaje aún lee las tablas legadas `folders_section_records`; en un año nuevo da 0 (ver [DECISIONS-PENDING.md](../audit/DECISIONS-PENDING.md)).
-- `quarter_to_freeze` del `overview` está fijo en el trimestre 4; el desglose no trae totales de carpetas ni informes por unión.
-- Cierre automático y despliegue: con 2026 activo y 2027 creado, el primer cierre ocurre a las 00:00 del 1 de enero de 2027 (México); los avisos previos caen alrededor del 1 y el 24 de diciembre.
+- Cierre automático y despliegue: con 2026 activo y 2027 creado, el primer cierre ocurre a las 00:00 del 1 de enero de 2027 (México); los avisos previos caen alrededor del 1 y el 24 de diciembre. Al 2026-12-15 las tres ramas de Neon tienen 2027 creado.

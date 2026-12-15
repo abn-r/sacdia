@@ -133,5 +133,4 @@ Reglas verificadas:
 ## Gaps y pendientes
 
 - `annual_achievements_description` y `all_investitures_completed` del informe anual quedan siempre vacíos hasta que exista una fuente mensual.
-- `quarter_to_freeze` del resumen del cierre de año está fijo en el trimestre 4.
 - `manual_data` y `pdf_url` quedan como columnas sin uso.
