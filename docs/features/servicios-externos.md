@@ -23,7 +23,7 @@ Este documento describe cuatro integraciones transversales: Resend (correo), Bul
 | Cola | Processor | Jobs |
 |---|---|---|
 | `emails` | `common/email/email.processor.ts` | los 5 tipos de correo de arriba |
-| `notifications` | `notifications/notifications.processor.ts` | `send-to-user`, `send-to-section-role`, `send-to-global-role`, `send-to-club-members`, `broadcast`, `broadcast-chunk`, `realtime.invalidate` |
+| `notifications` | `notifications/notifications.processor.ts` | `send-to-user`, `send-to-section-role`, `send-to-global-role`, `send-to-club-members`, `broadcast-chunk`, `realtime.invalidate` |
 | `achievements` | `achievements/achievements.processor.ts` | `evaluate`, `retroactive-evaluate` |
 | `background-jobs` | `background-jobs/background-jobs.processor.ts` | `monthly-reports.auto-generate`, `monthly-reports.pdf`, `finance-period.close-month`, `rankings.recalculate`, `data-export.generate` |
 | `master-honors` | `honors/master-honors-recalculation.processor.ts` | recálculo por `user`, `master-honor` o `all` |
