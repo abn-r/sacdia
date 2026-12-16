@@ -22,6 +22,7 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
 - **Guards**: JwtAuthGuard, PermissionsGuard, ClubRolesGuard
 - **14 endpoints**:
   - `GET /api/v1/clubs` — Listar clubs. Sin `scope` es el directorio del post-registro (amplio para quien no tiene rol territorial). Con `scope=managed`, el listado de gestión que pide el panel: coordinadores, pastor y roles de club ven solo los clubes que cubren (secciones asignadas, distritos, su club); los roles territoriales reciben su recorte en ambos modos.
+    - Con `include=signals` (solo con `scope=managed`) suma las señales de la fila y los conteos de las pestañas; `signal` elige la pestaña. Detalle en «Lista de clubes V2» más abajo y en `docs/api/ENDPOINTS-LIVE-REFERENCE.md`.
   - `POST /api/v1/clubs` — Crear club y, en la misma transaccion, una fila de `club_sections` por cada `club_types` activo. Aventureros y Conquistadores son opcionales via `enabled_club_type_ids`. Guías Mayores (detectada por name/slug/code del catalogo, nunca por `club_type_id` numerico) queda `active=true` siempre: si se omite, el backend la inyecta. Array vacio es valido si el catalogo tiene GM; si no hay fila GM → `400 CLUB_SECTION_TYPES_REQUIRED`. Catalogo vacio o id inexistente → `400 CLUB_TYPE_NOT_FOUND`. No se inventa un id GM. El resto de tipos no enviados se crea inactivo. El distrito debe pertenecer al campo local y la iglesia al distrito; si no → `400 CLUB_LOCATION_MISMATCH`.
   - `GET /api/v1/clubs/:clubId` — Obtener club por ID. Un coordinador entra en solo lectura si sus asignaciones cubren alguna sección activa del club; entonces `club_sections` trae solo esas secciones y `sections_scope` vale `covered` (`all` en otro caso)
   - `PATCH /api/v1/clubs/:clubId` — Actualizar ficha del club (roles: director, deputy-director, secretary, secretary-treasurer; permiso `clubs:update`)
@@ -42,13 +43,13 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
   - `GET /api/v1/clubs/:clubId/leadership` — Liderazgo operativo: solo `status=active` del año eclesiastico vigente. Para un coordinador, solo las secciones que cubre
   - `PATCH /api/v1/club-roles/:assignmentId` — Actualizar asignacion de rol
   - `DELETE /api/v1/club-roles/:assignmentId` — Remover rol de miembro
-  - `GET /api/v1/clubs/:clubId/sections/:sectionId/class-counselor-assignments` — Listar responsables pedagógicos por clase
+  - `GET /api/v1/clubs/:clubId/sections/:sectionId/class-counselor-assignments` — Listar responsables pedagógicos por clase. Un coordinador lo lee en solo lectura en las secciones que cubre (`coordinatorSections`) y un pastor, en los clubes de su distrito y sin correo (`pastorDistrict`, sacdia-backend #748)
   - `POST /api/v1/clubs/:clubId/sections/:sectionId/class-counselor-assignments` — Asignar consejero/secretario a clase
   - `PATCH /api/v1/class-counselor-assignments/:assignmentId` — Editar responsabilidad/excepción/fechas
   - `DELETE /api/v1/class-counselor-assignments/:assignmentId` — Revocar asignación pedagógica
 
 ### Admin
-- **3 paginas funcionales**: clubs list, clubs/new, clubs/[id]
+- **3 paginas funcionales**: clubs list (ver «Lista de clubes V2»), clubs/new, clubs/[id]
 - CRUD completo de clubs
 - Activar y desactivar (2026-12-04): el formulario de edición ya no tiene el interruptor «Activo» (el API rechaza `active` en `PATCH /clubs/:clubId`). El detalle del club ofrece **Desactivar club…** (o **Reactivar club…** si el club está inactivo) en el menú «…» de la cabecera, junto a «Editar datos del club», con diálogo de confirmación, solo con la capability `clubs.deactivate` (pantalla `clubs`, verbo `delete`: `super-admin`, `director-lf`, `assistant-lf`). Llama a `DELETE /clubs/:clubId` y `POST /clubs/:clubId/reactivate`; no borra nada y cada dirección se deshace con la otra.
 - Alta manual (`/dashboard/clubs/new`) e import masivo (`/dashboard/clubs/import`): el panel exige `clubs:create` (`canCreateClubs` + capabilities `clubs.create` / `clubs.bulk_create`). Seed: `admin`, `super-admin` y `assistant-admin` (wildcard de no-delete). `director-lf` / `assistant-lf` listan y gestionan clubs de su territorio; no crean. El API `POST /clubs` no tiene bypass de rol.
@@ -91,6 +92,45 @@ La asignacion de un consejero/secretario a una clase progresiva concreta vive en
 - Asignacion inicial de director por seccion cuando la seccion todavia no tiene director activo, visible para `super-admin`, `admin`, `director-lf` y `assistant-lf`
 - Designacion de director del año siguiente (`DesignationBlock` en el tab de secciones, `sacdia-admin/src/components/clubs/detail/sections-tab.tsx`): un bloque aparte del director operativo, copy “Designar director del próximo año”. Visible para `super-admin`, `admin`, `director-lf` y `assistant-lf`. Si el último corte de año omitió el plan, el bloque muestra la causa (`block_code`, con texto localizado `designationBlock.<code>` o el código crudo) y la fecha del último intento (`last_attempt_at`)
 - Destitucion del director **del año vigente** (`POST .../director-succession`): cierra esa asignacion y nombra otro director del **mismo** año. No usar este flujo para el nombramiento de diciembre / N+1
+
+### Lista de clubes V2 «Pendientes en la fila»
+
+En `development` (sacdia-backend #748 y sacdia-admin #360). La app no cambia: su lista de supervisión (`supervision_clubs_remote_data_source.dart`) pide `scope=managed` sin `include`, y esa respuesta queda igual. La pantalla es `/dashboard/clubs`; lee `GET /clubs?scope=managed&include=signals`.
+
+**Qué muestra**
+- Título «Clubes» y una frase de hallazgo en texto normal: cuántas secciones quedan sin director para el año siguiente y cuántos miembros hay por inscribir (`meta.finding`). Si no hay nada, no hay frase.
+- Una línea de lugar: campo (o unión) · clubes activos · secciones activas · miembros, con los totales de todo el alcance (`meta.scope_totals`).
+- Pestañas con subrayado y su conteo atenuado: Todos, Necesitan algo, Sin director, Sin director para {año siguiente}, Por inscribir, Cargos vacantes y Sin informe. Los conteos son de clubes en todo el alcance, no de la página. Se ven todo el año. Si el API no conoce el año siguiente, la pestaña «Sin director para {año}» se oculta. «Sin informe» sale cuando `meta.reports_visible` es `true`, aunque cuente 0 o `report_month` sea `null` (por ejemplo, un campo filtrado sin meses iniciados); para el coordinador (`false`) se oculta y un `?signal=late_report` vuelve a «Todos». La fila «Informe de {mes}» de la hoja necesita `report_month`. La pestaña va en la URL (`?signal=`).
+- Búsqueda y filtro de distrito. El filtro de campo toma sus opciones de `meta.local_fields` y solo sale con dos o más; un `?localFieldId` o `?districtId` fuera del alcance (por ejemplo, un enlace compartido) se descarta: la API responde 403 y la pantalla repite la consulta sin esos filtros y los quita de la URL. La lista trae clubes activos; `?active=false` pide los inactivos.
+- Tabla con cuatro columnas: Club (con distrito e iglesia), Secciones (un logo por sección en huecos fijos, en el orden Aventureros, Conquistadores, Guías Mayores, con tooltip; la inactiva va atenuada), Miembros y Siguiente paso (un chip con la señal más urgente, «y N más» si hay otras). Por debajo de 640 px cada fila ocupa dos líneas. Paginación de 20.
+- En «Todos», la página se agrupa en «Necesitan algo» y «Listos» (este último plegado) y, si hay, «Inactivos». Los grupos son de la página. En las demás pestañas la lista va sin grupos.
+- Si las señales no llegan, el bloque muestra un error con «Reintentar»; nunca se lee como «Listos». Cada pestaña vacía tiene su mensaje.
+
+**Hoja del club.** Al pulsar una fila se abre una hoja a la derecha. Muestra, por sección activa: director, director del año siguiente (continúa, designado, sin designar o bloqueada), por inscribir e informe del mes. Con `j` y `k` pasa al club siguiente o anterior de las filas en vista. La acción directa lleva al detalle del club, a esa sección (`/dashboard/clubs/[id]?tab=sections&section=<id>`), donde ya viven asignar, designar e inscribir; la lista no duplica esos diálogos. «Abrir club» lleva al detalle. Un coordinador recibe solo las secciones que cubre (`sections_scope: covered`) y ve solo esas. La fila del informe se oculta cuando `meta.report_month` es `null`.
+
+**«Crear club».** Es el botón principal y trae un menú con «Importar clubes»; los dos exigen `clubs:create`. Por rol:
+- `super-admin`, `admin` y `assistant-admin`: ambos habilitados.
+- `director-lf` y `assistant-lf` (territorio de Campo local): los ven deshabilitados con el motivo «Lo hace la administración».
+- Unión, división, coordinadores y pastor: no los ven; la pantalla indica que es de solo lectura. La nota del coordinador sale de `meta.sections_scope = covered`, así que también la ve con la lista vacía.
+
+El menú de fila «…» (Ver detalle, Editar) se mantiene.
+
+**Reglas de las señales.** Cada sección activa puede tener varias; el paso de la sección es la más urgente y el del club, el peor de sus secciones. Orden de urgencia:
+1. **Sin director**: la sección no tiene director activo este año.
+2. **Sin director para {año siguiente}**: no hay plan abierto (`scheduled` o `activated`) en `director_succession_plans` para el año siguiente. Un plan `blocked` cuenta como pendiente y la hoja lo marca «bloqueada». Sin año siguiente en el sistema, la señal no se calcula.
+3. **Por inscribir**: miembros de la sección con asignación `inactive` en el año eclesiástico **actual**, sin otra asignación activa de miembro ni ser director. Es la base de la lista de no inscritos; **no** suma los candidatos históricos ni los de cambio de tipo de las continuaciones. El número exacto está en la hoja de continuaciones del detalle y puede ser mayor.
+4. **Cargos vacantes**: falta subdirector, secretaría o tesorería. El secretario-tesorero cubre secretaría y tesorería. Los consejeros no cuentan.
+5. **Sin informe**: el último mes cuyo corte ya pasó está en estado `late`; se muestran los días de atraso. Un mes en captura o cerrado sin entregar no cuenta, ni una sección sin inscripción del periodo.
+
+Un club sin señales es «Listo». Los miembros de una sección son los usuarios distintos con asignación activa en el año vigente (visibles: los menores congelados o purgados no cuentan); los del club suman los de sus secciones activas.
+
+**Orden.** En «Todos», primero los que necesitan algo, por urgencia de su paso, y luego los listos, cada grupo por nombre. En una pestaña de señal, primero los clubes que la acumulan más (secciones sin director, personas por inscribir, cargos que faltan, días de atraso), luego por nombre. El orden se aplica antes de paginar.
+
+**Quién ve qué.** El coordinador solo ve y cuenta las secciones que cubre. El informe lo ve quien tiene `reports.view_club_periodic`; el coordinador no, así que su `report` es `null` y «Sin informe» no le cuenta clubes. Un rol de club ve el informe solo de sus secciones; el pastor, el de los clubes de su distrito. La respuesta no lleva correos ni datos de menores; los nombres son del director y del sucesor designado.
+
+**Detalle del club (mismo cambio).** La inscripción anual del detalle lleva el año actual, el mismo que usan `annual-continuations` y la lista. El conteo «N por inscribir» de cada sección suma los candidatos con `source = not_enrolled` de todas las páginas, así que coincide con la lista. La hoja de inscripción sigue mostrando a todos los candidatos y llega a todos aunque pasen de 100. El panel también lee bien el año vigente: `GET /catalogs/ecclesiastical-years/current` responde `ecclesiastical_year_id`, no `year_id`, y antes el detalle quedaba sin año. Con eso se apagaban en silencio el año de la directiva, asignar cargos y la sucesión de director, aunque el backend los permitiera. Un coordinador ya ve los consejeros de las secciones que cubre: la lectura de `class-counselor-assignments` le daba 403 y el detalle mostraba «No pudimos cargar a los consejeros». El pastor de distrito también los ve, sin el correo de cada consejero.
+
+`GET /clubs` sin `scope` (el directorio del post-registro) no cambia.
 
 ### App Movil
 - **3 features relacionados**:
