@@ -1,9 +1,11 @@
 // ============================================================================
 // ESPEJO DOCUMENTAL de sacdia-backend/prisma/schema.prisma
-// Copiado de la rama development (commit d56d84bf) el 2026-12-10. Incluye la
-// Fase 2 de finanzas y órdenes de pago (sacdia-backend #723): modelo
-// finance_post_closing_changes y columnas proof_submitted_at y rejected_at
-// de field_payment_orders. 268 modelos y 83 enums.
+// Copiado de la rama development (commit 13cdef95) más Carpetas de evidencias V1
+// (sacdia-backend #747) el 2026-12-15. Incluye, además de ese cambio (modelo
+// annual_folder_section_reviews), lo mergeado desde la copia anterior:
+// year_end_closures, member_of_month_evaluations, las columnas de Reportes V2 y
+// de Notificaciones y Recursos V2, y las relaciones de Materiales V2.
+// 271 modelos y 83 enums.
 // NO editar aquí: la fuente de verdad es el schema del backend. Para
 // resincronizar, volver a copiar el archivo completo y actualizar esta cabecera.
 // Sin el modelo legal_representatives (la tabla se borró de la base con la
@@ -892,6 +894,7 @@ model club_sections {
   transfer_requests_to        club_transfer_requests[]      @relation("transfer_to")
   role_assignment_requests    role_assignment_requests[]
   member_of_month             member_of_month[]
+  member_of_month_evaluations member_of_month_evaluations[]
   enrollment_rankings         EnrollmentRanking[]
   section_rankings            SectionRanking[]
   material_orders             MaterialOrder[]
@@ -1208,6 +1211,28 @@ model districts_translations {
   @@index([districlub_type_id])
 }
 
+/// The automatic closing of an ecclesiastical year (one row per year).
+/// `steps`: [{ key, status, attempts, counts, failures: [{ ref, reason }], finished_at }].
+model year_end_closures {
+  year_id                Int                   @id
+  /// 'running' | 'completed' | 'failed'
+  status                 String                @db.VarChar(16)
+  /// 'system' (the automatic closing) | 'user' (closed by the old manual button)
+  actor_kind             String                @default("system") @db.VarChar(24)
+  started_at             DateTime              @default(now()) @db.Timestamptz(6)
+  finished_at            DateTime?             @db.Timestamptz(6)
+  steps                  Json                  @default("[]") @db.JsonB
+  totals                 Json?                 @db.JsonB
+  next_year_id           Int?
+  next_year_activated_at DateTime?             @db.Timestamptz(6)
+  created_at             DateTime              @default(now()) @db.Timestamptz(6)
+  modified_at            DateTime              @default(now()) @updatedAt @db.Timestamptz(6)
+  year                   ecclesiastical_years  @relation("year_end_closure_year", fields: [year_id], references: [year_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_year_end_closures_year")
+  next_year              ecclesiastical_years? @relation("year_end_closure_next_year", fields: [next_year_id], references: [year_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_year_end_closures_next_year")
+
+  @@index([status], map: "idx_year_end_closures_status")
+}
+
 model ecclesiastical_years {
   year_id                     Int                           @id @default(autoincrement())
   start_date                  DateTime                      @db.Date
@@ -1236,6 +1261,7 @@ model ecclesiastical_years {
   annual_ranking_configs      annual_ranking_configs[]
   user_achievements           user_achievements[]
   annual_reports              annual_reports[]
+  quarterly_reports           quarterly_reports[]
   enrollment_rankings         EnrollmentRanking[]
   section_rankings            SectionRanking[]
   enrollment_ranking_weights  EnrollmentRankingWeight[]
@@ -1244,6 +1270,8 @@ model ecclesiastical_years {
   institutional_certificate_requests institutional_certificate_requests[]
   local_field_class_thresholds local_field_class_thresholds[]
   local_field_investiture_windows local_field_investiture_windows[]
+  year_end_closure            year_end_closures?            @relation("year_end_closure_year")
+  year_end_closures_activated year_end_closures[]           @relation("year_end_closure_next_year")
 
   // Date-range queries: "find the active year for today" uses WHERE start_date <= ? AND end_date >= ?
   @@index([start_date, end_date], map: "idx_ecclesiastical_years_date_range")
@@ -2702,9 +2730,13 @@ model users {
   evaluation_lf_approvals              annual_folder_section_evaluations[]   @relation("evaluation_lf_approver")
   evaluation_union_approvals           annual_folder_section_evaluations[]   @relation("evaluation_union_approver")
   annual_folder_section_submissions    annual_folder_section_submissions[]   @relation("section_submission_submitter")
+  annual_folder_section_reviews        annual_folder_section_reviews[]       @relation("section_review_actor")
   monthly_reports_submitted            monthly_reports[]                     @relation("monthly_report_submitter")
   quarterly_reports_finalized          quarterly_reports[]                   @relation("quarterly_report_finalizer")
   annual_reports_finalized             annual_reports[]                      @relation("annual_report_finalizer")
+  quarterly_reports_recalculated       quarterly_reports[]                   @relation("quarterly_report_recalculator")
+  annual_reports_recalculated          annual_reports[]                      @relation("annual_report_recalculator")
+  member_of_month_evaluations          member_of_month_evaluations[]         @relation("member_of_month_evaluator")
   transfer_requests_made               club_transfer_requests[]              @relation("transfer_requester")
   transfer_requests_reviewed           club_transfer_requests[]              @relation("transfer_reviewer")
   assignment_requests_target           role_assignment_requests[]            @relation("assignment_target")
@@ -2717,7 +2749,8 @@ model users {
   section_progress_submitted           class_section_progress[]              @relation("section_progress_submitted_by")
   section_progress_validated           class_section_progress[]              @relation("section_progress_validated_by")
   honors_validated                     users_honors[]                        @relation("honor_validator")
-  resources                            resources[]
+  resources_uploaded                   resources[]                           @relation("resource_uploader")
+  resources_deleted                    resources[]                           @relation("resource_deleter")
   user_achievements                    user_achievements[]
   achievement_event_log                achievement_event_log[]
   data_export_requests                 data_export_requests[]
@@ -2750,6 +2783,7 @@ model users {
   material_orders_validated            MaterialOrder[]                       @relation("material_order_validator")
   material_orders_delivered            MaterialOrder[]                       @relation("material_order_deliverer")
   material_orders_cancelled            MaterialOrder[]                       @relation("material_order_canceller")
+  material_orders_refund_done          MaterialOrder[]                       @relation("material_order_refund_doer")
   material_comprobantes_uploaded       MaterialComprobante[]                 @relation("material_comprobante_uploader")
   material_comprobantes_validated      MaterialComprobante[]                 @relation("material_comprobante_validator")
   material_config_updated              MaterialConfig[]                      @relation("material_config_updater")
@@ -2862,6 +2896,13 @@ model notification_logs {
   tokens_failed   Int      @default(0)
   idempotency_key String?  @unique @db.VarChar(160)
   created_at      DateTime @default(now()) @db.Timestamptz()
+  /// Where a manual (`admin:*`) send went. CHECK constraints
+  /// notification_logs_dest_level_check / _audience_check are not expressible here.
+  dest_level        String? @db.VarChar(20)
+  dest_path         String? @db.VarChar(120)
+  audience          String? @db.VarChar(20)
+  dest_club_type_id Int?
+  recipient_count   Int?
 
   users      users?                    @relation("notification_logs_sender", fields: [sent_by], references: [user_id])
   deliveries notification_deliveries[]
@@ -2870,6 +2911,10 @@ model notification_logs {
   @@index([created_at], map: "idx_notification_logs_created")
   @@index([source], map: "idx_notification_logs_source")
   @@index([target_type, target_id], map: "idx_notification_logs_target")
+  // NOTE: partial indexes idx_notification_logs_manual_created (created_at DESC)
+  // and idx_notification_logs_manual_dest_path (dest_path varchar_pattern_ops),
+  // both WHERE source LIKE 'admin:%', exist in the database (migration
+  // 20261215104000_notifications_v2_history_indexes). Prisma cannot express them.
 }
 
 model notification_deliveries {
@@ -3636,6 +3681,26 @@ model member_of_month {
   @@map("member_of_month")
 }
 
+/// One row per section and month the Member of the month evaluation ran for,
+/// with or without winners. The cron resumes from it.
+model member_of_month_evaluations {
+  member_of_month_evaluation_id Int           @id @default(autoincrement())
+  club_section_id               Int
+  year                          Int
+  month                         Int
+  evaluated_at                  DateTime      @default(now()) @db.Timestamptz(6)
+  /// 'auto' | 'manual' | 'year_end'
+  source                        String        @db.VarChar(16)
+  evaluated_by                  String?       @db.Uuid
+  winners_count                 Int           @default(0)
+  top_points                    Int?
+  club_section                  club_sections @relation(fields: [club_section_id], references: [club_section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_member_of_month_evaluations_section")
+  evaluator                     users?        @relation("member_of_month_evaluator", fields: [evaluated_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_member_of_month_evaluations_evaluated_by")
+
+  @@unique([club_section_id, year, month])
+  @@index([year, month], map: "idx_member_of_month_evaluations_period")
+}
+
 model users_allergies {
   user_allergies_id Int            @id(map: "user_allergies_pkey") @default(autoincrement())
   user_id           String         @db.Uuid
@@ -4035,6 +4100,8 @@ enum annual_folder_section_status_enum {
   PREAPPROVED_LF
   VALIDATED
   REJECTED
+  /// Nobody evaluated it before the ecclesiastical year closed (final state).
+  CLOSED_YEAR
 }
 
 enum certification_version_status_enum {
@@ -4322,6 +4389,7 @@ model folder_template_sections {
   evidences           annual_folder_evidences[]
   evaluations         annual_folder_section_evaluations[]
   section_submissions annual_folder_section_submissions[]
+  section_reviews     annual_folder_section_reviews[]
 
   @@index([folder_template_id], map: "idx_folder_template_sections_template")
 }
@@ -4353,6 +4421,7 @@ model annual_folders {
   evidences           annual_folder_evidences[]
   evaluations         annual_folder_section_evaluations[]
   section_submissions annual_folder_section_submissions[]
+  section_reviews     annual_folder_section_reviews[]
 
   @@unique([club_enrollment_id])
   @@index([folder_template_id], map: "idx_annual_folders_template")
@@ -4442,6 +4511,32 @@ model annual_folder_section_submissions {
   @@unique([annual_folder_id, section_id])
   @@index([annual_folder_id], map: "idx_section_submissions_folder")
   @@index([section_id], map: "idx_section_submissions_section")
+}
+
+// ========================================
+// ANNUAL FOLDER SECTION REVIEWS (Carpetas de evidencias V1)
+// History of each section ("apartado") of a folder: who submitted, validated,
+// rejected, confirmed (union) or reopened it, with level, points and reason.
+// ========================================
+
+model annual_folder_section_reviews {
+  review_id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  annual_folder_id String   @db.Uuid
+  section_id       String   @db.Uuid
+  /// submitted | validated | rejected | confirmed | reopened
+  event            String   @db.VarChar(20)
+  /// club | local_field | union
+  level            String   @db.VarChar(20)
+  actor_user_id    String?  @db.Uuid
+  earned_points    Int?
+  reason           String?  @db.VarChar(500)
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+
+  annual_folder annual_folders           @relation(fields: [annual_folder_id], references: [annual_folder_id], onDelete: Cascade, onUpdate: NoAction)
+  section       folder_template_sections @relation(fields: [section_id], references: [section_id], onDelete: NoAction, onUpdate: NoAction)
+  actor         users?                   @relation("section_review_actor", fields: [actor_user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([annual_folder_id, section_id, created_at], map: "idx_annual_folder_section_reviews_folder_section")
 }
 
 model award_categories {
@@ -4658,6 +4753,8 @@ model monthly_reports {
   pdf_sha256         String?   @db.Char(64)
   pdf_generated_at   DateTime? @db.Timestamptz(6)
   pdf_template_version String? @db.VarChar(32)
+  /// 'cut' | 'year_end' | 'manual' | 'user'; null until submitted.
+  delivered_via      String?   @db.VarChar(16)
   created_at         DateTime  @default(now()) @db.Timestamptz(6)
   modified_at        DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
 
@@ -4809,10 +4906,13 @@ model resources {
   active               Boolean  @default(true)
   created_at           DateTime @default(now()) @db.Timestamptz(6)
   modified_at          DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  deleted_at           DateTime? @db.Timestamptz(6)
+  deleted_by           String?   @db.Uuid
 
   resource_categories resource_categories? @relation(fields: [resource_category_id], references: [resource_category_id], onDelete: SetNull, onUpdate: NoAction)
   club_types          club_types?          @relation(fields: [club_type_id], references: [club_type_id], onDelete: SetNull, onUpdate: NoAction)
-  users               users                @relation(fields: [uploaded_by], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  users               users                @relation("resource_uploader", fields: [uploaded_by], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  deleted_by_user     users?               @relation("resource_deleter", fields: [deleted_by], references: [user_id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([active], map: "idx_resources_active")
   @@index([scope_level, scope_id], map: "idx_resources_scope")
@@ -4982,25 +5082,32 @@ model quarterly_reports {
   // Derived from club_sections.main_club_id when the row is created.
   club_id             Int
   club_section_id     Int
+  /// The quarter counts from this year's start_date (Q1 = its first 3 months).
+  ecclesiastical_year_id Int
+  /// Calendar year of the quarter's first month; display only.
   year                Int
   quarter             Int
   status              String    @default("draft")
   auto_generated_at   DateTime? @db.Timestamptz(6)
   finalized_at        DateTime? @db.Timestamptz(6)
   finalized_by        String?   @db.Uuid
+  recalculated_at     DateTime? @db.Timestamptz(6)
+  recalculated_by     String?   @db.Uuid
   manual_data         Json?     @db.JsonB
   computed_data       Json?     @db.JsonB
   pdf_url             String?
   created_at          DateTime  @default(now()) @db.Timestamptz(6)
   modified_at         DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
 
-  club              clubs         @relation(fields: [club_id], references: [club_id], onDelete: NoAction, onUpdate: NoAction)
-  club_section      club_sections @relation(fields: [club_section_id], references: [club_section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_quarterly_reports_club_section")
-  finalized_by_user users?        @relation("quarterly_report_finalizer", fields: [finalized_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+  club                clubs                @relation(fields: [club_id], references: [club_id], onDelete: NoAction, onUpdate: NoAction)
+  club_section        club_sections        @relation(fields: [club_section_id], references: [club_section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_quarterly_reports_club_section")
+  ecclesiastical_year ecclesiastical_years @relation(fields: [ecclesiastical_year_id], references: [year_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_quarterly_reports_ecclesiastical_year")
+  finalized_by_user   users?               @relation("quarterly_report_finalizer", fields: [finalized_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+  recalculated_by_user users?              @relation("quarterly_report_recalculator", fields: [recalculated_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_quarterly_reports_recalculated_by")
 
-  @@unique([club_section_id, year, quarter])
-  @@index([club_id, year, quarter], map: "idx_quarterly_reports_club_period")
-  @@index([year, quarter], map: "idx_quarterly_reports_year_quarter")
+  @@unique([club_section_id, ecclesiastical_year_id, quarter])
+  @@index([club_id, ecclesiastical_year_id, quarter], map: "idx_quarterly_reports_club_eyear_quarter")
+  @@index([ecclesiastical_year_id, quarter], map: "idx_quarterly_reports_eyear_quarter")
   @@index([status], map: "idx_quarterly_reports_status")
 }
 
@@ -5014,6 +5121,8 @@ model annual_reports {
   auto_generated_at      DateTime? @db.Timestamptz(6)
   finalized_at           DateTime? @db.Timestamptz(6)
   finalized_by           String?   @db.Uuid
+  recalculated_at        DateTime? @db.Timestamptz(6)
+  recalculated_by        String?   @db.Uuid
   manual_data            Json?     @db.JsonB
   computed_data          Json?     @db.JsonB
   pdf_url                String?
@@ -5024,6 +5133,7 @@ model annual_reports {
   club_section        club_sections        @relation(fields: [club_section_id], references: [club_section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_annual_reports_club_section")
   ecclesiastical_year ecclesiastical_years @relation(fields: [ecclesiastical_year_id], references: [year_id], onDelete: NoAction, onUpdate: NoAction)
   finalized_by_user   users?               @relation("annual_report_finalizer", fields: [finalized_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+  recalculated_by_user users?              @relation("annual_report_recalculator", fields: [recalculated_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_annual_reports_recalculated_by")
 
   @@unique([club_section_id, ecclesiastical_year_id])
   @@index([club_id, ecclesiastical_year_id], map: "idx_annual_reports_club_year")
@@ -5642,6 +5752,10 @@ model MaterialOrder {
   delivered_at       DateTime?           @db.Timestamptz(6)
   cancelled_at       DateTime?           @db.Timestamptz(6)
   updated_at         DateTime            @default(now()) @updatedAt @db.Timestamptz(6)
+  // when the order entered its current step (queue ordering and "days waiting")
+  step_since         DateTime            @default(now()) @db.Timestamptz(6)
+  refund_done_at     DateTime?           @db.Timestamptz(6)
+  refund_done_by     String?             @db.Uuid
 
   local_field  local_fields          @relation(fields: [local_field_id], references: [local_field_id], onDelete: Restrict, onUpdate: NoAction)
   club_section club_sections         @relation(fields: [club_section_id], references: [club_section_id], onDelete: Restrict, onUpdate: NoAction)
@@ -5650,6 +5764,7 @@ model MaterialOrder {
   validator    users?                @relation("material_order_validator", fields: [validated_by], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
   deliverer    users?                @relation("material_order_deliverer", fields: [delivered_by], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
   canceller    users?                @relation("material_order_canceller", fields: [cancelled_by], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
+  refund_doer  users?                @relation("material_order_refund_doer", fields: [refund_done_by], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
   lines        MaterialOrderLine[]
   comprobantes MaterialComprobante[]
 
@@ -5658,6 +5773,7 @@ model MaterialOrder {
   @@index([estado, created_at(sort: Desc)], map: "idx_material_orders_estado_created")
   @@index([club_section_id, estado], map: "idx_material_orders_section_estado")
   @@index([created_by, created_at(sort: Desc)], map: "idx_material_orders_created_by")
+  @@index([local_field_id, estado, step_since], map: "idx_material_orders_lf_estado_step")
   @@map("material_orders")
 }
 
@@ -5725,6 +5841,7 @@ model MaterialConfig {
   account_holder         String?
   envio_centavos_default Int      @default(0)
   pickup_address         String?
+  use_own_account        Boolean  @default(false)
   delivery_options       Json     @default("[]")
   updated_by             String?  @db.Uuid
   updated_at             DateTime @default(now()) @updatedAt @db.Timestamptz(6)
@@ -6201,6 +6318,8 @@ model field_payment_orders {
   rejected_at               DateTime?                        @db.Timestamptz(6)
   cancelled_by_id           String?                          @db.Uuid
   cancelled_at              DateTime?                        @db.Timestamptz(6)
+  /// 'year_end' | 'year_end_unreviewed_proof'; null when a person cancelled it.
+  cancel_reason             String?                          @db.VarChar(48)
   expired_at                DateTime?                        @db.Timestamptz(6)
   idempotency_key           String?                          @db.Uuid
   created_at                DateTime                         @default(now()) @db.Timestamptz(6)

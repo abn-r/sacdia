@@ -33,8 +33,8 @@ La visibilidad del botón por estado **no prueba permiso efectivo**; el backend 
 
 **Evidencia local:**
 
-- [Página de detalle](../../../sacdia-admin/src/app/%28dashboard%29/dashboard/clubs/evidence-folders/%5BfolderId%5D/page.tsx), líneas 26–50: conecta `EvaluationClientPage`.
-- [Componente de evaluación](../../../sacdia-admin/src/components/annual-folders/evaluation-client-page.tsx), líneas 152–159, 215–225, 676–694 y 862–888: condición, botón, ejecución y confirmación.
+- [Página de detalle](../../../sacdia-admin/src/app/%28dashboard%29/dashboard/clubs/evidence-folders/%5BfolderId%5D/page.tsx), líneas 26–50: conectaba `EvaluationClientPage` (reemplazado por `EvidenceFolderReview` en Carpetas de evidencias V1).
+- Componente de evaluación `evaluation-client-page.tsx` (retirado; hoy `evidence-folder-review.tsx`), líneas 152–159, 215–225, 676–694 y 862–888: condición, botón, ejecución y confirmación.
 - [Cliente API](../../../sacdia-admin/src/lib/api/annual-folders.ts), líneas 703–711: POST de reapertura.
 - [Reglas backend](../../../sacdia-backend/src/annual-folders/evaluation.service.ts), líneas 537–659: estados, controles y efectos.
 

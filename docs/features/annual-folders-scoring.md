@@ -12,25 +12,25 @@ La Carpeta Anual de Evidencias conserva su propio flujo de carga de archivos e i
 
 ### Backend (NestJS)
 
-- **EvaluationModule**: evaluar secciones (`POST /:folderId/sections/:templateSectionId/evaluate`; el parámetro se llamaba `:sectionId`, la URL no cambia; backend PR #615, 2026-11-04), confirmar union (`POST .../confirm-union`), reabrir secciones (`POST .../reopen`), listar evaluaciones (`GET /:folderId/evaluations`), nota de revisor por evidencia (`PATCH evidences/:evidenceId/reviewer-note`). Recalculo de totales en transaccion.
+- **EvaluationModule**: evaluar secciones (`POST /:folderId/sections/:templateSectionId/evaluate`; el parámetro se llamaba `:sectionId`, la URL no cambia; backend PR #615, 2026-11-04), confirmar union (`POST .../confirm-union`), reabrir secciones (`POST .../reopen`), listar evaluaciones (`GET /:folderId/evaluations`), nota de revisor por evidencia (`PATCH evidences/:evidenceId/reviewer-note`). Recalculo de totales en transaccion. En `development` (sacdia-backend #747): `evaluate` también rechaza (`decision: REJECTED` con `reason`), cada acción del flujo escribe un evento en el historial del apartado (`annual_folder_section_reviews`), los totales cuentan los puntos desde que el campo valida y `close` sigue la regla de cierre de «Carpetas de evidencias V1» (más abajo).
 - **AwardCategoriesModule**: CRUD completo en `/award-categories`. Catalogo reutilizable sin FK de ano. Soft-delete.
 - **RankingsModule**: `GET /annual-folders/rankings` (con filtros club_type, year, category), `GET .../club/:enrollmentId`, `POST .../recalculate`. Cron nocturno a las 2 AM. Dense ranking idempotente en transaccion.
 - **Schema**: 3 modelos nuevos (`annual_folder_section_evaluations`, `award_categories`, `club_annual_rankings`) + campos de scoring en `folder_template_sections`, `folder_templates`, `annual_folders` + lifecycle explícito de plantillas (`folder_template_status_enum`).
-- **11 permisos RBAC**: `annual_folder_templates:*`, `annual_folders:evaluate`, `award_categories:*`, `rankings:read/recalculate`
+- **11 permisos RBAC**: `annual_folder_templates:*`, `annual_folders:evaluate`, `award_categories:*`, `rankings:read/recalculate`; con Carpetas de evidencias V1 se suma `annual_folders:read` (solo consulta), en `development` (sacdia-backend #747)
 - **72 tests unitarios** (evaluation 27 + award-categories 23 + rankings 22)
 
 ### Admin (Next.js)
 
-- La entrada principal del módulo es el listado operativo de carpetas creadas. Permite filtrar por jerarquía (Unión/Campo Local), estado de carpeta, estado de revisión, tipo de club, año y avance; desde ahí se revisan/evalúan secciones y se navega internamente al detalle.
+- La entrada principal del módulo es la cola de revisión `/dashboard/clubs/evidence-folders` (en `development`: sacdia-admin #359, «Carpetas de evidencias V1», versión «Pestañas y bandeja»). Cinco pestañas exclusivas por situación de la carpeta (`por_evaluar`, `en_union`, `con_el_club`, `lista_para_cerrar`, `cerrada`) con los conteos del servidor en una sola llamada; filtros de búsqueda y tipo de club (campo y unión solo si el rol ve varios); columnas de sección (logo propio), carpeta, apartados, puntos, antigüedad del envío y plazo. Las rutas `/dashboard/annual-folders` y `/dashboard/annual-folders/evaluate` solo redirigen a esa cola. Detalle en «Carpetas de evidencias V1».
 - Template forms alineados con ranking anual: la plantilla muestra el presupuesto efectivo de `annual_evidence_folder.max_points`, no expone puntos manuales de plantilla, y cada seccion configura solo los puntos asignados que deben sumar exactamente el total requerido antes de publicar.
 - Plantillas con lifecycle: `DRAFT` se puede editar/eliminar; publicar cambia a `PUBLISHED`, la bloquea y la habilita para generar carpetas; `PUBLISHED`/`ARCHIVED` se reutilizan con "copiar como borrador" para el siguiente año.
-- Pagina de club: carga la carpeta de la sección activa con `GET /club-sections/:sectionId/annual-folder`; si ya existe inscripción anual aprobada (`club_enrollments.status = active`) y template activo pero falta la carpeta, permite crearla con `POST /club-sections/:sectionId/annual-folder`; permite subir evidencias, enviar secciones con `POST /annual-folders/:folderId/sections/:sectionId/submit` y luego enviar la carpeta completa; no pide UUIDs internos al usuario.
-- Pagina de evaluacion: cola legible por club, sección, campo, unión, template y estado; muestra evidencias dentro del panel y del modal de evaluación, con visor interno para imágenes/PDF y zoom; para secciones `PREAPPROVED_LF` muestra confirmación/rechazo de Unión a roles `director-union`/`assistant-union`; desde esa cola se abren carpetas por deep link técnico (`?folder=`) solo como navegación interna.
+- El panel ya no sube evidencias, no envía apartados ni la carpeta, ni crea carpetas (sacdia-admin #359): esas acciones viven en la app del club. Se eliminó la ruta `[folderId]/view` («Ver como club») con `FolderClientPage`, el diálogo de carga de evidencias y el botón de crear carpeta por sección. La carpeta de una sección se crea y se llena desde la app (`GET/POST /club-sections/:sectionId/annual-folder`, `POST /annual-folders/:folderId/sections/:sectionId/submit` y `POST /annual-folders/:folderId/submit`) sin pedir UUIDs.
+- Revisión de una carpeta (`/dashboard/clubs/evidence-folders/:folderId`, `SplitInbox`): cabecera con puntos, apartados, mínimo, plazo y «Cerrar carpeta»; lista de apartados con chip de estado (Sin enviar, Por evaluar, En unión, Evaluado, Rechazado, Sin evaluar al cierre), puntos y número de evidencias; panel con vista grande de la evidencia (miniaturas y ←/→, j/k cambian de apartado), nota del revisor por evidencia (`PATCH evidences/:evidenceId/reviewer-note`), formulario por rol y estado (el campo guarda puntos y nota, o rechaza con motivo; la unión confirma o rechaza en `PREAPPROVED_LF`; un apartado decidido se puede reabrir con confirmación) e «Historial del apartado». Las evidencias solo se ven: el visor no tiene «Descargar» ni «Abrir original». Un botón que el rol no puede usar se ve desactivado, sin texto de motivo. Debajo de 1024 px se ve la lista y el panel ocupa el ancho completo, con «Volver». La carpeta se abre por `?folder=` solo como navegación interna.
 - Pagina de rankings: leaderboard con filtros, medallas top 3, recalculo manual
 - «Progreso anual» V2 (en `development`, sacdia-admin #344): la página `/dashboard/annual-folders/rankings` pasa a ser una sola pantalla con tres pestañas (`?tab=clubs|sections|config`): Clubes (resumen por territorio con `GET /annual-rankings/territory-summary`; en un campo local, la tabla en vivo de `GET /annual-rankings` y las secciones sin carpeta evaluada), Secciones (`GET /section-rankings`, de menos a más avance) y Configuración (presupuestos y porcentajes de reconocimiento). El sidebar tiene un solo ítem, «Progreso anual», en lugar del grupo con «Clubes» y «Configuración» y de la entrada «Progreso por sección». Cada club abre su propia página, `/dashboard/annual-folders/rankings/:sectionId?year_id=N`; `.../breakdown`, `/dashboard/annual-folders/ranking-config`, `/dashboard/section-rankings` y `/dashboard/annual-folders/categories` redirigen a la pestaña o a esa página. El admin ya no tiene la tabla de miembros de una sección ni el desglose por miembro. Detalle y rutas en `docs/canon/runtime-rankings.md` §13.
 - El recálculo manual lo ve solo quien tenga la capability `recalculate` de la pantalla `annual-folders-rankings` (permiso `rankings:recalculate` y rol `admin`; en `development` (sacdia-backend #725, sacdia-admin #344)). El backend lo exige en `POST /annual-folders/rankings/recalculate` con `@GlobalRoles(admin, super-admin)`; el admin replica esa compuerta porque el backend no tiene capability para esta ruta.
 - La configuración de reconocimientos/premios operativos vive en `ranking_tiers` dentro de Configuración de ranking. La ruta legacy `/dashboard/annual-folders/categories` redirige a esa configuración para no mantener dos flujos de premios.
-- `FolderStatusBadge` con 5 estados: open, submitted, under_evaluation, evaluated, closed
+- El estado de cada apartado y la situación de la carpeta se muestran con los chips de la revisión de carpeta; `FolderStatusBadge` se eliminó (sacdia-admin #359).
 - Navegacion en sidebar bajo "Carpeta Anual de Evidencias"
 
 ### App (Flutter)
@@ -66,9 +66,9 @@ La Carpeta Anual de Evidencias conserva su propio flujo de carga de archivos e i
 - `evidence_folders:read/update` habilita la lectura/carga operativa de evidencias de la carpeta anual. Lo tienen dirección/secretaría del club: `secretary`, `secretary-treasurer`, `deputy-director`, `director`.
 - `member`, `counselor`, `instructor` y `treasurer` no tienen `evidence_folders:read/update`; no cargan ni leen esta carpeta desde el flujo anual.
 - `annual_folders:submit` envía la carpeta completa a revisión. Lo ejecuta `director`, `secretary` o `secretary-treasurer`; los usuarios operativos envían secciones, no la carpeta completa.
-- `assistant-lf` y `director-lf` participan como lectura/supervisión institucional y evaluación mediante `annual_folders:evaluate`; no envían la carpeta completa en nombre del club.
+- `annual_folders:evaluate` evalúa (valida, rechaza, reabre, escribe notas de revisor, cierra) y entra a la cola. Lo tienen `super-admin`, `admin`, `assistant-admin`, `director-lf`, `assistant-lf`, `director-union` y `assistant-union`; no envían la carpeta completa en nombre del club. `annual_folders:read` abre la cola y la carpeta **solo para consultar**: lo reciben todos los roles que tienen `evaluate` (para no perder la pantalla) y además `director-dia` y `assistant-dia`, que dejan de tener `evaluate` (copiaban los permisos de `assistant-lf`). Los coordinadores no tienen ni uno ni otro: ya no ven la pantalla. Migración `20261215160000_annual_folders_read_permission` (backend #747).
 - Los permisos de club valen para la carpeta de la **sección** donde el usuario tiene el cargo, no para todo el club: un cargo en otra sección del mismo club responde 403 `ANNUAL_FOLDER_FOLDER_ACCESS_DENIED`.
-- Cerrar la carpeta (`POST /annual-folders/:folderId/close`, estados `submitted` o `evaluated`) es acción del campo (decisión del 2026-11-02): exige `annual_folders:evaluate` y que el campo local de la carpeta esté en el territorio del actor, la misma regla que evaluar secciones. Los roles de club no cierran su carpeta.
+- Cerrar la carpeta (`POST /annual-folders/:folderId/close`) es acción del campo (decisión del 2026-11-02): exige `annual_folders:evaluate` y que el campo local de la carpeta esté en el territorio del actor, la misma regla que evaluar apartados. Los roles de club no cierran su carpeta. Desde Carpetas de evidencias V1 la condición de estado es la regla de cierre (ver «Cierre de la carpeta»), no los estados `submitted` o `evaluated`. División, que solo tiene `annual_folders:read`, no cierra.
 
 ## Requisitos funcionales
 
@@ -90,12 +90,101 @@ La Carpeta Anual de Evidencias conserva su propio flujo de carga de archivos e i
 12. El componente `annual_evidence_folder.max_points` del ranking anual es la fuente de verdad para el máximo de la Carpeta Anual de Evidencias. Una plantilla `PUBLISHED` debe distribuir exactamente ese total entre sus secciones; plantillas `DRAFT` pueden tener suma parcial, pero no generan carpetas hasta publicarse válidamente.
 13. El folder transiciona a nivel carpeta completa como `open → submitted → under_evaluation → evaluated → closed`; sin embargo, una sección ya enviada (`annual_folder_section_evaluations.status = SUBMITTED`) puede evaluarse mientras la carpeta sigue `open`, porque otras secciones pueden continuar en carga/envío incremental.
 14. Las plantillas `PUBLISHED` o `ARCHIVED` no se editan ni eliminan para preservar auditoría. Si se necesita reutilizar una estructura, el admin crea una copia `DRAFT`; si sigue siendo borrador y no tiene carpetas generadas, puede eliminarse.
+15. La revisión de carpetas del panel (`annual_folders:evaluate` o `annual_folders:read`) trabaja por situación de la carpeta, con conteos por pestaña del servidor; los coordinadores no entran. División solo consulta: todo botón de escritura se ve desactivado.
+16. El campo puede validar (puntos y nota opcional) o rechazar (motivo de 5 a 500 caracteres) cualquier apartado `SUBMITTED`; el rechazo deja el apartado en 0 puntos y vuelve al club.
+17. Cada apartado conserva un historial de quién envió, validó, confirmó, rechazó o reabrió, con nivel, puntos, motivo y fecha.
+18. La carpeta se cierra según la regla de «Cierre de la carpeta»; si no se cumple, 409 `ANNUAL_FOLDER_NOT_CLOSABLE`.
+19. El panel no sube, envía ni descarga evidencias: solo las ve.
 
 ## Alcance de la cola y la lectura
 
 Escribir plantillas (crear, copiar, actualizar, borrar, y las secciones: alta, edición y baja) comprueba al dueño de la plantilla, Unión o Campo local, contra el territorio del actor (`current-write`): una plantilla de Unión la escriben los roles de esa Unión o la División por encima; una de Campo local, también los de ese Campo. Al actualizar se comprueban el dueño actual y el nuevo; al copiar, el dueño del borrador nuevo. Fuera de alcance: 403 `ANNUAL_FOLDER_TEMPLATE_TERRITORY_DENIED` (2026-12-04).
 
-La cola de evaluación (`GET /annual-folders/evaluation/queue`), la lectura de carpeta y la nota de revisor resuelven al actor por la jerarquía institucional (campo local → unión → división) y no por `users.union_id` ni `users.local_field_id`. Un rol de División ve las carpetas de su división; fuera de ella: 403 `ANNUAL_FOLDER_FOLDER_ACCESS_DENIED` (carpeta) o `ANNUAL_FOLDER_EVIDENCE_TERRITORY_DENIED` (evidencia y nota). Un rol territorial sin id de territorio recibe 403 `ADMIN_USER_SCOPE_MISSING` en la cola. La app móvil lo consume desde la supervisión territorial; ver [supervision-territorial.md](supervision-territorial.md).
+La cola de evaluación (`GET /annual-folders/evaluation/queue`; permiso `annual_folders:evaluate` **o** `annual_folders:read`, modo `any`), la lectura de carpeta y la nota de revisor resuelven al actor por la jerarquía institucional (campo local → unión → división) y no por `users.union_id` ni `users.local_field_id`. Un rol de División ve las carpetas de su división (solo lectura; la nota de revisor y las demás escrituras siguen pidiendo `annual_folders:evaluate`); fuera de ella: 403 `ANNUAL_FOLDER_FOLDER_ACCESS_DENIED` (carpeta) o `ANNUAL_FOLDER_EVIDENCE_TERRITORY_DENIED` (evidencia y nota). Un rol territorial sin id de territorio recibe 403 `ADMIN_USER_SCOPE_MISSING` en la cola. La app móvil lo consume desde la supervisión territorial; ver [supervision-territorial.md](supervision-territorial.md). La capability `folders.evaluate` exige ahora además el permiso `annual_folders:evaluate`, así que División pierde las acciones de evaluar; ve las carpetas en la supervisión de la app solo para consultar, con la capability `folders.view`.
+
+## Carpetas de evidencias V1
+
+En `development` (sacdia-backend #747, sacdia-app #335, sacdia-admin #359, documentación #334). Rediseño de la revisión de carpetas del panel y de las reglas de puntos, rechazo y cierre; la app solo ajusta quién ve «Carpetas» en la supervisión (ver «Supervisión de División»).  En esta sección y en el panel, «apartado» es cada parte de la plantilla de la carpeta; «sección» queda para Aventureros, Conquistadores y Guías Mayores. El flujo del club en la app no cambia: el motivo de un rechazo sigue llegando en `notes` y el club reenvía el apartado desde la app.
+
+### Situación de la carpeta
+
+Cada carpeta está en una sola situación, calculada en el servidor (`src/annual-folders/folder-situation.ts`, `computeFolderSituation`). Precedencia, de mayor a menor:
+
+| Situación | Cuándo |
+|---|---|
+| `cerrada` | `annual_folders.status = closed` |
+| `por_evaluar` | algún apartado está `SUBMITTED` |
+| `en_union` | algún apartado está `PREAPPROVED_LF` (y ninguno `SUBMITTED`) |
+| `con_el_club` | algún apartado requerido está `PENDING`, o algún apartado está `REJECTED`: el club tiene algo que hacer |
+| `lista_para_cerrar` | todo lo demás: los requeridos están `VALIDATED` y no queda nada `SUBMITTED`, `PREAPPROVED_LF` ni `REJECTED`; los opcionales pueden seguir `PENDING` |
+
+Una carpeta sin nada enviado cae en `con_el_club`, porque sus apartados requeridos están `PENDING` (las filas de evaluación se crean al crear la carpeta).
+
+### Cola de evaluación
+
+`GET /annual-folders/evaluation/queue` (permiso `annual_folders:evaluate` o `annual_folders:read`).
+
+- **Parámetro `situation`**: `por_evaluar`, `en_union`, `con_el_club`, `lista_para_cerrar` o `cerrada`. Sin `situation` y sin `status`, se usa `por_evaluar`. Un valor desconocido responde 400 `ANNUAL_FOLDER_QUEUE_SITUATION_INVALID`. El parámetro viejo `status` (`needs_review`, `submitted`, `preapproved`, `evaluated`, `all`) sigue funcionando, pero solo cuando no llega `situation`. Siguen igual `search`, `club_type_id`, `union_id`, `local_field_id`, `year_id`, `folder_status`, `page` y `limit`.
+- **Respuesta**: `{ data, total, page, limit, counts }`. `counts` es `{ por_evaluar, en_union, con_el_club, lista_para_cerrar, cerrada }`; respeta el alcance del actor y todos los filtros salvo `situation`, y se calcula en la misma llamada con cinco `count` (no trae las carpetas a memoria).
+- **Campos nuevos de cada ítem**: `situation`, `closable`, `closing_date` (ISO o `null`), `minimum_points`, `total_earned_points`, `total_max_points`, `decided_sections_count` (`VALIDATED` + `PREAPPROVED_LF` + `REJECTED`), `requires_union_confirmation`, `oldest_submitted_at` (fecha del envío más antiguo entre los apartados `SUBMITTED` y `PREAPPROVED_LF`, es decir, los que esperan a un revisor; `null` si no hay), `missing_required_sections_count` (apartados requeridos de la plantilla sin enviar: sin fila de evaluación o `PENDING`) y `closed_at` (fecha de cierre; `null` si la carpeta no está cerrada). El ítem ya traía `submitted_sections_count`.
+
+### Carpeta
+
+`GET /annual-folders/:folderId` (permiso `evidence_folders:read`, sin cambio) agrega `situation`, `closable`, `closing_date` y `minimum_points`; ya devolvía `requires_union_confirmation`. Cada apartado trae `history`: lista ordenada de más antigua a más reciente de `{ event, level, actor: { user_id, name } | null, earned_points, reason, created_at }`. Ningún campo que la app lea cambia. `history` solo viene en este endpoint.
+
+### Puntos
+
+El total de la carpeta (`total_earned_points`, `progress_percentage`) suma `earned_points` de los apartados `VALIDATED` y `PREAPPROVED_LF`: los puntos cuentan desde que el campo valida, aunque la unión no haya confirmado. Si la unión rechaza, el apartado queda `REJECTED` con 0 puntos y se resta. Una fila que el cierre de año pasó de `PREAPPROVED_LF` a `CLOSED_YEAR` conserva sus puntos: cuenta toda fila `CLOSED_YEAR` con `lf_approved_at` no nulo. La interfaz muestra un solo total («310 de 500»), sin «+N en unión».
+
+La misma regla aplica en `recalcAnnualFolderTotals` (`src/annual-folders/folder-totals.ts`, compartida por evaluación, rankings y cierre de año), en el componente de evidencia del progreso anual (`evidence-score.ts`: un apartado validado por el campo cuenta como validado aunque siga en unión) y en el cálculo de `rankings.service.ts`. El cierre de año recalcula el total de las carpetas con apartados `PREAPPROVED_LF` después de pasarlos a `CLOSED_YEAR`.
+
+### Rechazo del campo
+
+`POST /annual-folders/:folderId/sections/:templateSectionId/evaluate` acepta `decision?: 'APPROVED' | 'REJECTED'` (por defecto `APPROVED`).
+
+- `APPROVED`: `earned_points` obligatorio (0 hasta el máximo del apartado); `notes` opcional. Con `requires_union_confirmation` el apartado queda `PREAPPROVED_LF`; sin ella, `VALIDATED`.
+- `REJECTED`: `reason` obligatorio (5 a 500 caracteres recortados); solo desde `SUBMITTED`. Un apartado `PREAPPROVED_LF` no lo rechaza el campo (400 `ANNUAL_FOLDER_SECTION_TERMINAL`): lo rechaza solo la unión. El apartado pasa a `REJECTED` con `earned_points = 0` y `notes = reason` (la app del club muestra `notes` como motivo, igual que el rechazo de la unión). No escribe `lf_approved_*`: nadie aprobó el apartado. No pasa por la unión.
+- **Validar de nuevo**: desde `SUBMITTED` el campo valida o rechaza; desde `PREAPPROVED_LF` puede validar otra vez (la app ofrece «evaluar de nuevo»; cambia los puntos y el apartado sigue en `PREAPPROVED_LF`), pero no rechazar. Desde `VALIDATED`, `REJECTED` o `PENDING` responde 400 (`ANNUAL_FOLDER_SECTION_TERMINAL` o `ANNUAL_FOLDER_SECTION_PENDING`); para cambiarlo hay que reabrir.
+- **Estado de la carpeta**: cualquier rechazo (del campo o de la unión) deja la carpeta en `open`, salvo que esté `closed`, y limpia `evaluated_at`, para que el club corrija y reenvíe el apartado desde la app (`REJECTED` pasa a `SUBMITTED`). Una carpeta pasa a `evaluated` solo cuando **todos** los apartados de la plantilla están `VALIDATED`: un apartado `REJECTED`, `PENDING`, `SUBMITTED` o `PREAPPROVED_LF` lo impide. Una carpeta `submitted` pasa a `under_evaluation` con la primera validación.
+
+### Unión
+
+En `PREAPPROVED_LF`, `POST .../confirm-union` (solo `director-union` y `assistant-union`, sin bypass de super-admin): `APPROVED` pasa a `VALIDATED`; `REJECTED_OVERRIDE` con `notes` de 5 a 500 caracteres pasa a `REJECTED` con 0 puntos, y el total baja. La unión también puede validar o rechazar como el campo dentro de su territorio.
+
+### Historial del apartado
+
+Tabla `annual_folder_section_reviews`, una fila por evento de un apartado de una carpeta: `event` (`submitted`, `validated`, `rejected`, `confirmed`, `reopened`), `level` (`club`, `local_field`, `union`), `actor_user_id`, `earned_points`, `reason` (hasta 500) y `created_at`. Se escribe en la misma transacción que el cambio de estado (`recordSectionReview`, `src/annual-folders/section-review-history.ts`):
+
+| Acción | Evento y nivel |
+|---|---|
+| `submitSection` | `submitted` / `club`, solo cuando hay una transición real (`PENDING` o `REJECTED` a `SUBMITTED`); reenviar lo que ya está en revisión no escribe nada |
+| `evaluateSection` aprobado | `validated` / `local_field`, o `union` si quien evalúa tiene rol de unión y ningún rol de campo ni de administración, con puntos |
+| `evaluateSection` rechazado | `rejected` / mismo nivel, con puntos 0 y el motivo |
+| `confirmUnion` | `confirmed` / `union` con los puntos, o `rejected` / `union` con 0 puntos y el motivo |
+| `reopenSection` | `reopened` / `local_field` o `union` según quien reabre |
+
+La migración rellena el historial con lo que ya existía: `annual_folder_section_submissions` da los `submitted`; `lf_approved_by/at` da los `validated` (con puntos `NULL` si la unión rechazó después, porque esos puntos se pusieron en 0); `union_approved_by/at` con `union_decision` da `confirmed` o `rejected` (el motivo sale de `notes`). Las filas de unión que solo espejan al actor del campo (carpetas sin unión) no se rellenan. El panel lo muestra como una lista simple, no como línea de tiempo.
+
+### Cierre de la carpeta
+
+`POST /annual-folders/:folderId/close` (`annual_folders:evaluate` más territorio) reemplaza la regla de estados `submitted` o `evaluated`. Se puede cerrar si la carpeta no está cerrada, no tiene ningún apartado `SUBMITTED` ni `PREAPPROVED_LF`, y además su situación es `lista_para_cerrar` **o** `folder_templates.closing_date` ya pasó (ahora > `closing_date`). Lo no enviado o rechazado queda en 0 puntos. Si no se cumple, 409 `ANNUAL_FOLDER_NOT_CLOSABLE`. El servidor publica `closable` en la cola y en la carpeta con la misma regla (`isFolderClosable`); el panel usa ese valor para dejar «Cerrar carpeta» desactivado, y la confirmación avisa que lo no enviado o rechazado queda en 0.
+
+### Supervisión de División
+
+`folders.view` (capability nueva; hoy 66 en el catálogo) abre la lectura de las carpetas bajo supervisión: niveles territoriales `all`, `division`, `union` y `local_field`, más el permiso `annual_folders:read` **o** `annual_folders:evaluate` (el mismo criterio que `GET /annual-folders/evaluation/queue`). `folders.evaluate` exige además `annual_folders:evaluate`, así que División (`director-dia`, `assistant-dia`) tiene `folders.view` y no `folders.evaluate`: conserva «Carpetas» en el centro de supervisión de la app (pantalla `supervision-folders` y su espejo del panel, ahora con `folders.view`) **en solo lectura**; validar, rechazar, reabrir y cerrar siguen pidiendo `folders.evaluate`, y confirmar en unión, `folders.confirm_union`. `GET /supervision/pending-counts` devuelve `annual_folders: null` para División (sin globo de conteo) y la insignia de la barra lateral del panel (`evidence_folders` en `src/supervision/review-queue-counts.service.ts`, condicionada a `annual_folders:evaluate`) cuenta solo para quien evalúa. Detalle en [supervision-territorial.md](supervision-territorial.md).
+
+### Paridad de la revisión en el panel
+
+La lista de apartados lleva el encabezado «Apartados N · x de y evaluados». Una carpeta fuera del territorio del actor muestra «Esta carpeta está fuera de tu territorio» (403) y una carpeta sin plantilla, el estado vacío con «Ver plantillas». La nota de revisor queda desactivada en una carpeta cerrada, y una carpeta cerrada muestra su fecha de cierre. En la cola, la columna «Con el club» muestra «nada enviado» o «faltan N requeridos» (`missing_required_sections_count`).
+
+### Migraciones
+
+- `20261215160000_annual_folders_read_permission` (solo DML, idempotente): crea `annual_folders:read`, se lo da a todo rol con `annual_folders:evaluate` y a `director-dia` y `assistant-dia`, y quita `annual_folders:evaluate` a esos dos. Mismas filas en `prisma/seeds/permissions.seed.sql` y `role-permissions.seed.sql`; la clave entra en `common/authorization/generated/permission-keys.ts` y en su espejo del admin.
+- `20261215161000_annual_folder_section_reviews`: crea la tabla del historial, la rellena y recalcula `total_earned_points` y `progress_percentage` de las carpetas con apartados `PREAPPROVED_LF` o `CLOSED_YEAR` con `lf_approved_at`.
+
+Estado de aplicación: ambas migraciones están aplicadas en Neon **development**; **staging y producción siguen pendientes** (se aplican a mano con `psql` y producción pide pausa y confirmación aparte).
+
+Plantillas, premios y el recálculo de Progreso anual no cambian.
 
 ## Flujo de revision en dos niveles
 
@@ -104,24 +193,25 @@ La evaluacion de una seccion puede atravesar hasta dos niveles de aprobacion, co
 - **Camino con union (`requires_union_confirmation = true`)**:
   1. El club sube evidencias y ejecuta `submitSection` por cada seccion lista para revision.
   2. Un actor de campo local (LF) califica con `POST .../sections/:templateSectionId/evaluate`. La carpeta puede seguir `open`; la precondición real es que la fila de sección esté `SUBMITTED`. La seccion pasa a `PREAPPROVED_LF` y se graba `lf_approved_by` / `lf_approved_at`.
-  3. Un actor de union ejecuta `POST .../sections/:templateSectionId/confirm-union` con decision `APPROVED` o `REJECTED_OVERRIDE`. La seccion transiciona a `VALIDATED` o `REJECTED` respectivamente. Las columnas LF se preservan intactas para auditoria.
+  3. Un actor de union ejecuta `POST .../sections/:templateSectionId/confirm-union` con decision `APPROVED` o `REJECTED_OVERRIDE`. La seccion transiciona a `VALIDATED` o `REJECTED` respectivamente. Las columnas LF se preservan intactas para auditoria. Los puntos ya contaban desde el paso 2; un rechazo de unión los pone en 0.
   4. Si antes de la confirmación de Unión se requiere corregir la evaluación LF, el backend aún permite re-evaluar una fila `PREAPPROVED_LF`; la UX principal del panel prioriza `confirm-union` para evitar confundir esa corrección con la decisión final de Unión.
 
 - **Atajo sin union (`requires_union_confirmation = false`)**:
   1. El club ejecuta `submitSection`.
   2. El actor LF evalua con `POST .../evaluate`. La carpeta puede seguir `open`; la precondición real es que la fila de sección esté `SUBMITTED`. Como el folder no requiere union, la seccion transiciona directamente de `SUBMITTED` a `VALIDATED`. Para mantener simetria de auditoria, el servicio espeja las columnas de union con el mismo actor LF (`union_approved_by`, `union_approved_at`, `union_decision = APPROVED`).
 
-Solo las filas `VALIDATED` suman puntos al total del folder. Las filas `REJECTED` son terminales para el flujo y cuentan para avanzar el folder a `evaluated`, pero aportan 0 puntos. Filas en `PENDING`, `SUBMITTED` o `PREAPPROVED_LF` no contribuyen al calculo.
+Suman puntos las filas `VALIDATED` y `PREAPPROVED_LF` (desde que el campo valida), y las `CLOSED_YEAR` que conservaron la validación del campo (`lf_approved_at`). Las filas `REJECTED` son terminales para el flujo pero aportan 0 puntos y no cuentan para `evaluated`: el folder pasa a `evaluated` solo con todos los apartados `VALIDATED`, y un rechazo lo devuelve a `open`. Filas en `PENDING` o `SUBMITTED` no contribuyen al calculo. El campo también puede rechazar un apartado `SUBMITTED` (ver «Carpetas de evidencias V1»).
 
 ## Maquina de estados de la seccion
 
-La columna `annual_folder_section_evaluations.status` (enum `annual_folder_section_status_enum`) es la unica fuente de verdad del estado de cada seccion. Ningun consumidor debe derivar el estado a partir de timestamps o de la presencia de columnas de aprobacion. Los cinco estados y sus transiciones permitidas son:
+La columna `annual_folder_section_evaluations.status` (enum `annual_folder_section_status_enum`) es la unica fuente de verdad del estado de cada seccion. Ningun consumidor debe derivar el estado a partir de timestamps o de la presencia de columnas de aprobacion. Los estados y sus transiciones permitidas son:
 
 - `PENDING` — estado inicial. Las filas se crean eagerly al momento de resolver el template del folder, una por seccion del template.
 - `SUBMITTED` — el club ejecuto `submitSection` para esa seccion. Requisito: al menos una evidencia cargada.
-- `PREAPPROVED_LF` — el actor LF aprobo la seccion y el folder requiere confirmacion de union. Estado no terminal.
+- `PREAPPROVED_LF` — el actor LF valido el apartado y el folder requiere confirmacion de union. Estado no terminal; sus puntos ya cuentan en el total.
 - `VALIDATED` — estado terminal. Se alcanza desde `PREAPPROVED_LF` (decision `APPROVED` de union) o desde `SUBMITTED` en el atajo sin union.
-- `REJECTED` — estado terminal. Se alcanza desde `PREAPPROVED_LF` cuando la union ejecuta `REJECTED_OVERRIDE`.
+- `REJECTED` — estado terminal. Se alcanza desde `PREAPPROVED_LF` cuando la union ejecuta `REJECTED_OVERRIDE`, o desde `SUBMITTED` cuando el campo rechaza con motivo. Siempre con 0 puntos.
+- `CLOSED_YEAR` — lo asigna el cierre de año a las evaluaciones abiertas. Si tiene `lf_approved_at` (venia de `PREAPPROVED_LF`), conserva sus puntos en el total.
 
 La reapertura por LF o union desde un estado terminal (`VALIDATED`, `REJECTED`) o desde `PREAPPROVED_LF` vuelve la fila a `SUBMITTED`, limpia columnas LF/union y pone `earned_points = 0`. Desde ahi la fila vuelve a ingresar al flujo de evaluacion normal.
 
@@ -146,7 +236,10 @@ PENDING ──submitSection──> SUBMITTED
   VALIDATED             REJECTED
   (terminal)            (terminal)
 
-Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED
+Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED   (escribe `reopened` en el historial)
+Rechazo del campo: SUBMITTED ──evaluate (decision REJECTED)──> REJECTED (0 puntos, sin pasar por la union)
+Validar de nuevo (campo): PREAPPROVED_LF ──evaluate (APPROVED)──> PREAPPROVED_LF (puntos nuevos); el campo no rechaza desde aqui
+Cualquier rechazo: la carpeta vuelve a `open` (si no estaba `closed`)
 ```
 
 ## Endpoint de confirmacion de union
@@ -154,7 +247,7 @@ Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED
 `POST /annual-folders/:folderId/sections/:templateSectionId/confirm-union`
 
 - **DTO**: `{ decision: 'APPROVED' | 'REJECTED_OVERRIDE', notes?: string }`; con `REJECTED_OVERRIDE`, `notes` es obligatorio (5 a 500 caracteres recortados)
-- **Permiso**: `annual_folders:evaluate` con `type: 'global'`
+- **Permiso**: `annual_folders:evaluate` con `type: 'global'`; la regla de servicio limita la confirmación a `director-union` y `assistant-union`
 - **Precondiciones**:
   - `annual_folders.requires_union_confirmation === true`
   - La fila de evaluacion debe estar en `PREAPPROVED_LF`
@@ -163,7 +256,7 @@ Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED
   - Escribe `union_approved_by`, `union_approved_at`, `union_decision` con el actor y decision recibidos
   - Transiciona `status` a `VALIDATED` (si `APPROVED`) o `REJECTED` (si `REJECTED_OVERRIDE`)
   - No modifica las columnas LF existentes
-  - Recalcula totales del folder y, si todas las secciones del template estan en estado terminal, transiciona el folder a `evaluated`
+  - Escribe `confirmed` o `rejected` (nivel `union`) en el historial del apartado. Recalcula totales del folder (un rechazo resta los puntos que ya contaban) y, si todos los apartados del template estan `VALIDATED`, transiciona el folder a `evaluated`; un rechazo de union lo deja en `open` (el club reenvia desde la app)
 
 ## Flag `requires_union_confirmation`
 
@@ -178,7 +271,7 @@ Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED
 - **Rankings idempotentes**: recalcular multiples veces produce el mismo resultado
 - **Dense ranking**: empates obtienen el mismo numero (1,1,2,3) no competition (1,1,3,4)
 - **Premios operativos en ranking config**: el panel usa `ranking_tiers` como fuente de verdad visual para rangos de reconocimiento. El CRUD backend de `award_categories` permanece disponible como catálogo legacy/API, pero no se expone como flujo principal del módulo.
-- **closing_date bloquea submissions pero NO evaluacion**: el campo puede evaluar despues del cierre
+- **closing_date bloquea submissions pero NO evaluacion**: el campo puede evaluar despues del cierre. Pasado el plazo, ademas, la carpeta se puede cerrar aunque el club deba apartados (regla en «Cierre de la carpeta»)
 - **Flutter backward-compatible**: campos nullable con fallbacks para backends sin actualizar
 - **Separacion de colas**: `EvidenceReview` no revisa la Carpeta Anual de Evidencias; el módulo `annual-folders` usa endpoints propios por folder/seccion (`POST /annual-folders/:folderId/sections/:sectionId/evidences`, `submit`, `evaluate`, `confirm-union`)
 - **Nombre visible de evidencias**: Los adjuntos del módulo `annual-folders` se etiquetan como `Evidencia 01`, `Evidencia 02`, etc. El nombre original del archivo y la clave técnica de R2 no deben presentarse como título visible; uploader, fecha y sección quedan como metadata.
@@ -192,7 +285,7 @@ Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED
 
 | Componente | Formula |
 |---|---|
-| `annual_evidence_folder` | puntos reales de Carpeta Anual (`total_earned_points / total_max_points`); el máximo debe coincidir con `annual_evidence_folder.max_points` del ranking efectivo |
+| `annual_evidence_folder` | puntos reales de Carpeta Anual (`total_earned_points / total_max_points`, con la regla de puntos de Carpetas de evidencias V1: cuentan los apartados validados por el campo aunque la unión no confirme); el máximo debe coincidir con `annual_evidence_folder.max_points` del ranking efectivo |
 | `monthly_reports_timeliness` | meses cuya captura del club (`monthly_report_manual_data.created_at`) empezó dentro del mes o antes del día límite del mes siguiente / meses del año eclesiástico ya vencidos; día límite configurable en `ranking.monthly_report_deadline_day` (default 5). No depende del envío: el sistema entrega todos los informes al cerrar el mes |
 | `finance_compliance` | meses con cierre y al menos un movimiento activo del club registrado antes del cierre automático / 12; los movimientos creados después del cierre no cuentan; ya no usa `ranking.finance_closing_deadline_day`. |
 | `institutional_data_completeness` | 10 campos institucionales completos: dirección, horario, director, secretaría, tesorería, nombre, teléfono, email, coordenadas y meta de almas |
@@ -212,7 +305,7 @@ Reopen (LF o union): VALIDATED | REJECTED | PREAPPROVED_LF ──> SUBMITTED
 
 ## Reglas de scoring de carpeta anual
 
-- El revisor LF asigna `earned_points` entre 0 y `max_points`.
-- Solo secciones `VALIDATED` aportan puntos al total de carpeta.
-- Secciones `REJECTED` son terminales para el flujo, pero aportan 0 puntos.
-- Cuando Unión aplica `REJECTED_OVERRIDE`, el servicio fuerza `earned_points = 0` antes de recalcular totales.
+- El revisor LF asigna `earned_points` entre 0 y `max_points` al validar un apartado.
+- Los apartados `VALIDATED` y `PREAPPROVED_LF` aportan puntos al total de carpeta desde que el campo valida; `CLOSED_YEAR` con `lf_approved_at` los conserva.
+- Los apartados `REJECTED` (por el campo o por la unión) son terminales para el flujo, pero aportan 0 puntos.
+- Cuando el campo rechaza o la Unión aplica `REJECTED_OVERRIDE`, el servicio fuerza `earned_points = 0` antes de recalcular totales; el total baja si el apartado ya contaba.

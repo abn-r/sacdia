@@ -20,10 +20,11 @@ Recontadas el 2026-11-13 contra `development` (commit `f3e7dfa7`, merge del PR #
 - **Modelos Prisma**: 267 (incluye 27 modelos `*_translations` de i18n)
 - **Enums Prisma**: 83
 - **Reportes, Miembro del mes y Cierre de año V2** (sacdia-backend #733): suma 2 modelos (`year_end_closures`, `member_of_month_evaluations`), 1 valor de enum (`annual_folder_section_status_enum.CLOSED_YEAR`) y 4 migraciones (`20261214121000` a `20261214130000`); las cifras de abajo no se recontaron.
+- **Carpetas de evidencias V1** (sacdia-backend #747): suma 1 modelo (`annual_folder_section_reviews`, historial por apartado), el permiso `annual_folders:read` (dato, no esquema) y 2 migraciones (`20261215160000` y `20261215161000`, aplicadas en Neon development; staging y producción pendientes); sin enums nuevos. Las cifras de abajo no se recontaron.
 - **Notificaciones y Recursos V2** (sacdia-backend #739): sin modelos ni enums nuevos; `notification_logs` suma 5 columnas y 2 índices parciales, `resources` suma 2 columnas y una relación, y hay 4 migraciones (`20261215103000` a `20261215120000`); las cifras de abajo no se recontaron.
 - **Migraciones Prisma**: 235 directorios en `prisma/migrations/` (la última, `20261114120000_family_pending_guardian_freeze`, DML; la anterior, `20261114100000_family_drop_legal_representatives`, borra la tabla `legal_representatives`; backend #655 y #659, ambas en `development` y aplicadas en las tres ramas de Neon)
 - **Tablas Better Auth mapeadas**: `session -> sessions`, `account -> accounts`, `verification -> verifications`
-- **Espejo `schema.prisma`**: resincronizado el 2026-12-10 con `development` (commit `d56d84bf`), que ya incluye la Fase 2 de finanzas y órdenes de pago (sacdia-backend #723); es copia exacta del schema del backend (268 modelos y 83 enums). La resincronización anterior era del 2026-11-13. Ya incluye las fases 3a, 3b, 3c y 4 de perfiles familiares, `user_fcm_tokens.kind`, `camporee_event_attachments`, `role_requirements`, `service_credentials` y la revisión de `club_enrollments`.
+- **Espejo `schema.prisma`**: resincronizado el 2026-12-15 con `development` (commit `13cdef95`) más Carpetas de evidencias V1 (sacdia-backend #747, modelo `annual_folder_section_reviews`); es copia exacta del schema del backend (271 modelos y 83 enums). La resincronización anterior era del 2026-12-10 (commit `d56d84bf`) y no incluía todavía `year_end_closures`, `member_of_month_evaluations` ni las columnas de Reportes V2 y de Notificaciones y Recursos V2. Ya incluye las fases 3a, 3b, 3c y 4 de perfiles familiares, `user_fcm_tokens.kind`, `camporee_event_attachments`, `role_requirements`, `service_credentials` y la revisión de `club_enrollments`.
 
 ---
 
@@ -1091,6 +1092,18 @@ Esta persistencia pertenece al flujo administrativo iOS y está definida en la r
 - CHECK `annual_folder_section_evaluations_preapproved_requires_lf_check`: `status <> 'PREAPPROVED_LF' OR lf_approved_at IS NOT NULL`; impide marcar `PREAPPROVED_LF` sin un timestamp de aprobacion local.
 - Indice `idx_annual_folder_section_evaluations_status` para soportar filtrado analitico por estado.
 
+- Regla de puntos (Carpetas de evidencias V1, sacdia-backend #747): `annual_folders.total_earned_points` suma `earned_points` de las filas `VALIDATED` y `PREAPPROVED_LF`, más las `CLOSED_YEAR` con `lf_approved_at` no nulo (las que el cierre de año pasó de `PREAPPROVED_LF`). Una fila `REJECTED` (por el campo o por la unión) tiene `earned_points = 0`. Un rechazo del campo no escribe `lf_approved_by` ni `lf_approved_at`.
+
+### `annual_folder_section_reviews`
+
+Historial por apartado de una carpeta (Carpetas de evidencias V1, sacdia-backend #747, migración `20261215161000_annual_folder_section_reviews`).
+
+- `review_id UUID` PK (`gen_random_uuid()`), `annual_folder_id UUID` (FK a `annual_folders`, `ON DELETE CASCADE`), `section_id UUID` (FK a `folder_template_sections`, `NO ACTION`), `event VARCHAR(20)`, `level VARCHAR(20)`, `actor_user_id UUID?` (FK a `users`, `NO ACTION`), `earned_points INTEGER?`, `reason VARCHAR(500)?`, `created_at TIMESTAMPTZ(6) NOT NULL DEFAULT now()`.
+- CHECK `annual_folder_section_reviews_event_check`: `event IN ('submitted', 'validated', 'rejected', 'confirmed', 'reopened')`. CHECK `annual_folder_section_reviews_level_check`: `level IN ('club', 'local_field', 'union')`. Son `VARCHAR` con CHECK, no enums de Prisma.
+- Índice `idx_annual_folder_section_reviews_folder_section` sobre `(annual_folder_id, section_id, created_at)`.
+- Relleno en la misma migración, idempotente, desde `annual_folder_section_submissions` (`submitted` / `club`), `lf_approved_by/at` (`validated` / `local_field`; puntos `NULL` si la unión rechazó después) y `union_approved_by/at` con `union_decision` (`confirmed` o `rejected` / `union`, el motivo sale de `notes` recortado a 500; se omiten las filas de unión que solo espejan al actor del campo). La misma migración recalcula `total_earned_points` y `progress_percentage` de las carpetas con filas `PREAPPROVED_LF` o `CLOSED_YEAR` con `lf_approved_at`.
+- Escritura: `recordSectionReview` (`src/annual-folders/section-review-history.ts`), dentro de la transacción del cambio de estado (enviar, evaluar, confirmar en unión, reabrir).
+
 ### `club_annual_rankings` — columnas extendidas (8.4-C)
 
 Columnas nuevas desde migración `20260428*_extended_rankings_schema`:
@@ -1291,7 +1304,7 @@ Define el presupuesto de puntos por componente dentro de un eje anual:
 ### Enrollment anual, ranking y reportes
 
 - `club_enrollments`, `folder_templates`, `folder_template_sections`
-- `annual_folders`, `annual_folder_evidences`, `annual_folder_section_evaluations`, `annual_folder_section_submissions`
+- `annual_folders`, `annual_folder_evidences`, `annual_folder_section_evaluations`, `annual_folder_section_submissions`, `annual_folder_section_reviews`
 - `award_categories`, `club_annual_rankings`, `ranking_weight_configs`, `ranking_tiers`, `annual_ranking_configs`, `annual_ranking_axis_configs`, `annual_ranking_component_configs`, `monthly_reports`, `monthly_report_manual_data`, `member_of_month`, `weekly_records`, `scoring_categories`, `weekly_record_scores`
 - `enrollment_rankings`, `section_rankings`, `enrollment_ranking_weights` — (8.4-A) clasificación por enrollment/sección
 
@@ -1354,6 +1367,8 @@ Define el presupuesto de puntos por componente dentro de un eje anual:
 
 ## Migraciones recientes
 
+- `20261215161000_annual_folder_section_reviews` - En `development` (sacdia-backend #747). Crea `annual_folder_section_reviews` con sus CHECK, índice y claves foráneas (en bloque `DO` idempotente), rellena el historial desde las tablas existentes y recalcula `total_earned_points` y `progress_percentage` de las carpetas con filas `PREAPPROVED_LF` o `CLOSED_YEAR` con `lf_approved_at`. Se aplica a mano con `psql` en cada rama de Neon. **Aplicada en Neon development; staging y producción pendientes** (producción pide pausa y confirmación aparte).
+- `20261215160000_annual_folders_read_permission` - En `development` (sacdia-backend #747). Solo DML, sin cambio de esquema e idempotente: crea el permiso `annual_folders:read`, se lo da a todo rol con `annual_folders:evaluate` y a `director-dia` y `assistant-dia`, y quita `annual_folders:evaluate` a esos dos. Se aplica a mano con `psql` en cada rama de Neon. **Aplicada en Neon development; staging y producción pendientes** (producción pide pausa y confirmación aparte).
 - `20261215121000_resource_categories_system_only` - En `development` (sacdia-backend #739). Solo DML e idempotente: borra `resource_categories:create|update|delete` de los seis roles territoriales (`director-lf`, `assistant-lf`, `director-union`, `assistant-union`, `director-dia`, `assistant-dia`) y concede de forma explícita `resource_categories:delete` a `admin` (`ON CONFLICT DO NOTHING`). Se aplica a mano con `psql` en cada rama de Neon.
 - `20261215110000_resources_v2_deleted_by` - En `development` (sacdia-backend #739). Agrega `resources.deleted_at` y `resources.deleted_by` (FK a `users`, `ON DELETE SET NULL`) y rellena `deleted_at` de lo ya eliminado. Se aplica a mano con `psql` en cada rama de Neon.
 - `20261215104000_notifications_v2_history_indexes` - En `development` (sacdia-backend #739). Dos índices parciales `CONCURRENTLY` sobre `notification_logs` para el historial manual. Va en su propia carpeta; se aplica a mano con `psql` fuera de una transacción.

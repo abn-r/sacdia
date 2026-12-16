@@ -114,8 +114,9 @@ Legacy `/folders/*` **retirado** (`carpetas-evidencias.md`). Canónico:
 Carga/lectura: `evidence_folders:read/update` — director, subdirector,
 secretaría. **No** member, counselor, instructor, tesorero. Envío de
 carpeta completa: `annual_folders:submit` — director / secretary /
-secretary-treasurer. Evaluación: `annual_folders:evaluate` — LF y
-superiores; el coordinador **no** evalúa en los grants revisados
+secretary-treasurer. Evaluación: `annual_folders:evaluate` — LF, unión y
+administración; División (`director-dia`, `assistant-dia`) solo consulta con
+`annual_folders:read`; el coordinador no tiene ninguno
 ([05](05-matriz-roles-verificada.md)).
 
 Al aprobar la matrícula anual (`pending_validation → active`) el backend
@@ -133,12 +134,11 @@ cambia después. Unión confirma con
 `POST .../sections/:sectionId/confirm-union`
 (`APPROVED` | `REJECTED_OVERRIDE`).
 
-App: lectura, banners, puntos. **Sin** UI de evaluación.
+App del club: lectura, banners, puntos, sin UI de evaluación. La supervisión de la app muestra «Carpetas» con la capability `folders.view` (División en solo lectura; evaluar pide `folders.evaluate`).
 
-Cola admin: `/dashboard/annual-folders` (listado operativo). El ítem
-“Evaluación” del sidebar apunta a `/dashboard/annual-folders/evaluate`,
-que **redirige** a ese listado
-(`annual-folders/evaluate/page.tsx`:3-5).
+Cola admin: `/dashboard/clubs/evidence-folders` (pestañas por situación). Las rutas
+viejas `/dashboard/annual-folders` y `/dashboard/annual-folders/evaluate` solo
+**redirigen** a esa cola.
 
 ### C. Tableros
 
@@ -180,7 +180,7 @@ también unión; no reemplaza el home operativo.
 | Aprobar informe | Nadie en runtime | No existe |
 | Cargar carpeta anual | Dirección / secretaría / subdirector | App sección; admin club |
 | Enviar carpeta completa | Director / secretaría | App / admin |
-| Evaluar sección | `annual_folders:evaluate` (LF) | Admin `/dashboard/annual-folders` |
+| Evaluar apartado | `annual_folders:evaluate` (LF, unión, admin; División solo `annual_folders:read`) | Admin `/dashboard/clubs/evidence-folders` |
 | Confirmar sección | `director-union` / `assistant-union` | Admin, si el flag lo pide |
 | Ver corte territorial | `director-union` y roles del guard | `/dashboard` |
 | Ver SLA | `admin` / `coordinator` | API; hub coordinador en app |
