@@ -97,7 +97,7 @@
 | `system-config` | [system-config.md](system-config.md) | Documento presente | `IMPLEMENTADO` |
 | `units` | [units.md](units.md) | Documento presente | `IMPLEMENTADO` |
 | `validacion-evidencias` | [validacion-evidencias.md](validacion-evidencias.md) | Documento presente | `IMPLEMENTADO` |
-| `validacion-investiduras` | [validacion-investiduras.md](validacion-investiduras.md) | Documento presente | `IMPLEMENTADO` (ventanas, cupo de pastores y solicitudes mergeados con el PR #448; panel y app mergeados; fase 8, apagado de la vía anterior con rutas en 410, pantallas borradas y desbloqueo: mergeada, desplegada y migrada en Neon, 2026-10-13) |
+| `validacion-investiduras` | [validacion-investiduras.md](validacion-investiduras.md) | Documento presente | `IMPLEMENTADO` (ventanas, cupo de pastores y solicitudes mergeados con el PR #448; panel y app mergeados; fase 8, apagado de la vía anterior con rutas en 410, pantallas borradas y desbloqueo: mergeada, desplegada y migrada en Neon, 2026-10-13; panel Investiduras V4 «Agenda y decisión» en `development`, backend #746 y admin #358, migración `20261215160000` en Neon `development`) |
 | `weekly-records` | [weekly-records.md](weekly-records.md) | Documento presente | `IMPLEMENTADO` |
 
 ## Documentos complementarios

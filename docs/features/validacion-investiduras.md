@@ -47,7 +47,7 @@ Verificado el 2026-10-09 contra las ramas de la fase 8 (backend `feat/investitur
 
 ### Admin (sacdia-admin)
 - Borrado en la fase 8: `/dashboard/investiture`, `/dashboard/investiture/pipeline`, `/dashboard/investiture/config`, `/dashboard/enrollments` (la cola de inscripciones pendientes de investidura que llamaba `GET /investiture/pending`) y la pestaña «Módulos» (clases) de `/dashboard/clubs/validations`, con sus entradas de sidebar, catálogo de pantallas y textos. `/dashboard/clubs/validations` conserva honores.
-- La pantalla de autorización nueva está en el plan `docs/plans/2026-10-08-investidura-ui-1-panel.md`.
+- La pantalla de autorización nueva está en el plan `docs/plans/2026-10-08-investidura-ui-1-panel.md`. Su forma actual, Investiduras V4 «Agenda y decisión» (backend #746, admin #358), se describe en «Panel: Autorizaciones de investidura (V4)».
 
 ### App (sacdia-app)
 - Borrada en la fase 8 la feature de investidura vieja: pendientes, historial, envío, rutas, capa de datos, tarjeta del hub de coordinación y entrada del push en la lista permitida. El detalle de clase ya no muestra la tarjeta de envío a validación: la clase muestra una sola fila de investidura (`OwnInvestitureRow`).
@@ -287,8 +287,74 @@ Pendiente de revisión independiente.
 - Opcional, solo con aprobación del usuario: repetir el `dry_run` en `staging` y `production` si allí se crean datos de la vía anterior.
 - Este documento no sustituye la verificación del entorno: el estado de despliegue se confirma en Render y Neon.
 
+## Panel: Autorizaciones de investidura (V4)
+
+Rediseño «Agenda y decisión», con el detalle «con insignias» (backend #746, admin #358). La app no cambia. Rutas: lista `/dashboard/investiture-requests`, detalle `/dashboard/investiture-requests/[requestId]`; `/investiture-requests/[id]` (el enlace del correo) y sus redirecciones se mantienen.
+
+### Quién entra y qué ve
+
+- Deciden `super-admin`, el Campo (`director-lf`, `assistant-lf`) y el pastor asignado al distrito. Un pastor sin distrito asignado ve un vacío que dice a quién pedirlo («Ventana y pastores»); un rol de Campo sin Campo, también.
+- Un admin u otro rol que llega por enlace ve «Las investiduras las deciden el Campo y los pastores de distrito. Tú configuras la ventana.», con enlace a «Ventana y pastores» si puede consultarla.
+- El enlace «Ventana y pastores» de la lista solo aparece si quien mira puede consultar la ventana.
+- La unión solo consulta la ventana y los pastores: no asigna ni decide. El fixture del admin ya no los marca como asignadores de pastores (el backend nunca lo permitió); ver `docs/features/auth/RBAC-ENFORCEMENT-MATRIX.md`.
+
+### Lista
+
+- Debajo del título hay **una frase-respuesta**, sin fila de cifras ni tiles: «38 personas de 9 secciones esperan tu decisión. La ventana cierra el domingo 20 dic, en 5 días.». Si hay una investidura vencida sin decisión suma «Una investidura ya pasó sin decisión.». Con la ventana cerrada o sin abrir, la frase lo dice.
+- Pestañas subrayadas «Por decidir · Resueltas», con conteos.
+- Control segmentado **«Agenda | Por sección»**. La vista se guarda en `?vista=agenda|seccion` y en `localStorage`.
+- Filtros por distrito y búsqueda (club, sección o persona). `super-admin` suma un filtro de Campo, que usa `local_field_id` del listado.
+- **Agenda**: una sola tabla, con cabeceras por día real de investidura y su número de personas. Entre días hay una línea «Hoy, …» y una línea «… cierra la ventana», con la nota «Después de la ventana: decide antes del …». Columnas: logo de sección (columna propia), club · sección, distrito · quién autoriza, personas («6 por decidir de 8»), «Presentó · hace cuánto» y «Decidir». En Resueltas: «5 investidos · 1 rechazado», «Resuelta el …» (`last_resolved_at`) y «Ver».
+- **Por sección**: la tabla de la V1, agrupada por distrito, con quién autoriza en la cabecera de cada grupo.
+- La fila entera es clicable. `j` y `k` mueven el foco y `Enter` abre. Por debajo de 640 px las filas pasan a dos líneas con objetivos de al menos 40 px.
+- Carga con filas planas del tamaño real; el error queda dentro del bloque con «Reintentar»; el vacío es explicativo.
+
+### Detalle
+
+- Migas y anterior/siguiente (flechas y `j`/`k`, con el orden de la lista).
+- **Cabecera-objeto**: logo de la sección, club · sección, «Distrito X · Presentó NOMBRE (cargo) el …, hace N días · N personas» (el cargo sale de `created_by.club_role`) y una frase con lo urgente: cuántas personas esperan, la investidura más cercana y cuándo cierra la ventana (o que ya cerró). Una solicitud resuelta dice «Resuelta: 13 investidos · 1 rechazado» y lleva el chip «Resuelta». Debajo, una franja con las clases de la solicitud: insignia, nombre y cuántas personas quedan por decidir o ya están resueltas.
+- **Insignia de clase por persona**: sale de `class_name` con `resolveClassLogoSrc` (`public/img/logos-clases/`). La API no cambia.
+- Si todas las personas de una tarjeta comparten la fecha de investidura o quién y cuándo las decidió, ese dato va una vez bajo el título de la tarjeta y no en cada fila.
+- **Columna lateral** (desde 1280 px; por debajo pasa bajo la lista):
+  - «Lo que llega al confirmar»: los avisos que reciben cada persona y la directiva, armados en vivo con las marcas y los comentarios. Los textos copian los de `investiture-communications.rules.ts` y quedan en español en los cuatro idiomas, porque así se envían. El motivo del rechazo no va en el aviso.
+  - «Quién decide»: el Campo (`local_field_name`; la API no trae el nombre del director) y cada pastor de `authorizers.pastors`, con «Tú» para quien mira. Sin pastor: «decide solo el Campo».
+  - «Ventana de decisión» (solo con personas por decidir): cuánto falta, una barra con los días ya pasados a proporción real y la fecha de inicio y de cierre.
+- **«Por decidir (n)»**: un control segmentado «Investir / Rechazar» por persona, que se desmarca al pulsarlo otra vez.
+  - «Investir» ofrece «Agregar comentario» (hasta 500 caracteres; «Llega a la persona y a la directiva»), que viaja como `comment` en `POST .../resolutions`.
+  - «Rechazar» exige un motivo de 5 a 500 caracteres, con contador y la nota «Solo lo ve la directiva». El texto anterior hablaba de 1000: el límite es 500.
+  - «Investir a todas (n)» solo marca; no decide nada.
+- **«Ya resueltas (n)»**: chip, quién y cuándo (`resolved_at`), y el comentario, el motivo o la nota del sistema. Para «quién» usa `resolved_by_kind`, no el literal «Sistema».
+- Barra fija con el recuento y «Confirmar decisiones (n)». El diálogo lista por nombre a quienes se investirá, se rechazará y quedan sin decidir, e incluye «No se puede deshacer. La directiva y cada persona reciben aviso.».
+- Tras confirmar salen un toast y un aviso con «Volver a la bandeja» y «Siguiente por decidir: …». No salta solo. El aviso cuenta también a quien el backend no pudo investir porque ya no cumple los requisitos («1 ya no cumplía los requisitos»).
+- Las fechas de presentación y de resolución (`created_at`, `resolved_at`) se leen como día civil en `America/Mexico_City`, no por su fecha UTC.
+- Con la ventana cerrada o sin abrir, los controles quedan bloqueados con el motivo y a quién pedirlo. El modo de solo lectura sale de `can_authorize`, que ahora responde por quien mira y por la ventana. El aviso de solo lectura anterior se quitó.
+
+### Etiquetas de estado
+
+El mismo tono en el chip y en el badge. Están en los cuatro idiomas (`messages/{es,en,pt-BR,fr}.json`).
+
+| Estado | Etiqueta | Tono |
+| --- | --- | --- |
+| `PENDING` | Por decidir | warning |
+| `INVESTED` | Investido | success |
+| `REJECTED_BY_PERSON` | Rechazado | error |
+| `REJECTED_BY_SYSTEM` | Ya no cumple | neutral |
+| `REMOVED` | Retirado por la directiva | neutral |
+| `CLOSED_YEAR` | Sin decidir al cerrar el año | neutral |
+
+### Comentario y motivo
+
+- El comentario al investir se guarda en `authorization_comment` y llega a la persona (en su aviso, «Comentario de {autorizador}») y a la directiva (en el aviso de investidos y en la lectura de la sección).
+- El motivo de un rechazo sigue privado de la directiva: no sale en ningún aviso ni en la lectura del autorizador (`rejection_reason` en `null`). La persona solo ve «Falta de requisitos para investidura».
+
+### Contrato con el backend
+
+- Campos nuevos de la API y `local_field_id`: `docs/api/ENDPOINTS-LIVE-REFERENCE.md`, «Campos de Investiduras V4».
+- `resolved_at` por persona: migración `20261215160000_investiture_people_resolved_at`, aplicada en Neon `development`; `staging` y `production` quedan por aplicar. Ver `docs/database/SCHEMA-REFERENCE.md`.
+
 ## Gaps y pendientes
 
+- La migración `20261215160000_investiture_people_resolved_at` falta en Neon `staging` y `production`. Hay que aplicarla antes de desplegar este backend en esos entornos: sin la columna, cada escritura de `resolved_at` falla.
 - Las pantallas de presentar y autorizar (panel y app) ya están en `development`; los planes `docs/plans/2026-10-08-investidura-ui-*.md` quedan como registro de su diseño.
 - No hay notificaciones asociadas a la vía anterior; la solicitud nueva avisa en la bandeja de la app.
 - No hay reportes de investiduras por periodo/campo local/club — Iteracion 2.
