@@ -18,8 +18,9 @@ Las capabilities viven en `sacdia-backend/src/common/authorization/capabilities.
 |---|---|---|
 | `supervision.app_view` | rol global de Unión o de División, con cualquier territorio (también `unconfigured`) | Persona de supervisión y entrada al hub |
 | `club_enrollments.validate` | ya existía; la tienen administración, Campo Local, Unión, División, coordinación y pastor | Inscripciones de club |
-| `folders.evaluate` | territorio `all`, `division`, `union` o `local_field` | Carpetas anuales |
-| `folders.confirm_union` | rol de Unión | Confirmación de Unión sobre una sección |
+| `folders.view` | territorio `all`, `division`, `union` o `local_field` **y** el permiso `annual_folders:read` o `annual_folders:evaluate` (en `development`: sacdia-backend #747, sacdia-app #335, sacdia-admin #359) | Ver las carpetas anuales (solo lectura): cola, carpeta y apartado |
+| `folders.evaluate` | territorio `all`, `union` o `local_field` **y** el permiso `annual_folders:evaluate` (División solo tiene `annual_folders:read`, así que ya no la tiene) | Validar, rechazar, reabrir, cerrar y escribir notas en las carpetas anuales |
+| `folders.confirm_union` | rol de Unión | Confirmación de Unión sobre un apartado |
 | `requests.review_territory` | `super-admin`/`admin` o rol de Campo Local, Unión o División, con territorio `all`, `division`, `union` o `local_field` | Traslados y asignaciones |
 | `analytics.operations_dashboard` | lo mismo que `requests.review_territory`, o rol de coordinación | Operación |
 | `clubs.view_territory` | lo mismo que `requests.review_territory` | Clubes |
@@ -72,7 +73,7 @@ El hub lista las colas por capability (inscripciones, carpetas, solicitudes y ca
 }
 ```
 
-- **`null` frente a número**: cada conteo se calcula solo si el actor tiene la capability de su función (`club_enrollments.validate`, `folders.evaluate`, `union_camporees.approve_registrations`; `transfers` y `role_assignments` con `requests.review_territory`). `null` significa «sin esa función» y nunca «cero»; `0` es una cola vacía.
+- **`null` frente a número**: cada conteo se calcula solo si el actor tiene la capability de su función (`club_enrollments.validate`, `folders.evaluate`, `union_camporees.approve_registrations`; `transfers` y `role_assignments` con `requests.review_territory`). `null` significa «sin esa función» y nunca «cero»; `0` es una cola vacía. División, que ve las carpetas (`folders.view`) pero no las evalúa, recibe `annual_folders: null`: el hub no le muestra globo de conteo en «Carpetas». La insignia de la barra lateral del panel (`evidence_folders` en `src/supervision/review-queue-counts.service.ts`) sigue condicionada a `annual_folders:evaluate`, así que cuenta solo para quien evalúa.
 - **Territorio sin configurar**: responde `200` con `territory_level: "unconfigured"` y los cinco conteos en `null`; no es un error.
 - **Sin caché de servidor**: los conteos deben bajar justo después de una decisión.
 - **Qué cuenta cada uno**: `club_enrollments` y `annual_folders` usan el mismo alcance y filtro que su cola (`validation/queue` en `pending_validation`; `evaluation/queue` en `needs_review`); `union_camporee_registrations` suma clubes, miembros y pagos en `pending_approval` de los camporees de unión activos del territorio (mismo recorte que `GET /camporees/union`); `transfers` y `role_assignments` cuentan las solicitudes `pending` que el actor puede decidir, por sección.
@@ -84,7 +85,7 @@ Rutas de la app en `lib/core/config/route_names.dart`; cada ruta lleva una panta
 | # | Función | Ruta | Capability |
 |---|---|---|---|
 | 1 | Inscripciones de club | `/supervision/enrollments` | `club_enrollments.validate` |
-| 2 | Carpetas anuales | `/supervision/folders`, `/supervision/folders/:folderId`, `/supervision/folders/:folderId/sections/:sectionId` (app #289) | `folders.evaluate` (+ `folders.confirm_union`) |
+| 2 | Carpetas anuales | `/supervision/folders`, `/supervision/folders/:folderId`, `/supervision/folders/:folderId/sections/:sectionId` (app #289) | `folders.view` (ver); `folders.evaluate` y `folders.confirm_union` para actuar |
 | 3 | Camporees de unión: aprobaciones | `/supervision/union-camporees`, `/:camporeeId/approvals` | `union_camporees.approve_registrations` |
 | 4 | Traslados y asignaciones | `/supervision/requests` | `requests.review_territory` |
 | 5 | Operación | `/supervision/operations` | `analytics.operations_dashboard` |
@@ -107,7 +108,7 @@ Cola de evaluación, detalle de carpeta con evidencias, evaluar una sección con
 - **Sección como pantalla propia** (app #289): `/supervision/folders/:folderId/sections/:sectionId`, con evidencias grandes, notas de revisión y una acción fija abajo (evaluar, confirmar por la Unión o reabrir). La hoja de evaluar muestra los puntos en grande con atajos 0, mitad y máximo. Usa la pantalla `supervision-folders` del catálogo (`route_screen_policy.dart`), igual que el detalle de carpeta.
 
 - Endpoints: `GET /annual-folders/evaluation/queue`, `GET /annual-folders/:folderId`, `POST /annual-folders/:folderId/sections/:sectionId/evaluate`, `.../reopen`, `.../confirm-union`, `POST /annual-folders/:folderId/close`, `PATCH /annual-folders/evidences/:evidenceId/reviewer-note`.
-- **División** evalúa con puntos y no confirma. **Unión** confirma o rechaza (`confirm-union`) las secciones `PREAPPROVED_LF` de carpetas con `requires_union_confirmation`; el resto lo evalúa como cualquier revisor con `folders.evaluate`. Ver [annual-folders-scoring.md](annual-folders-scoring.md).
+- **División** conserva «Carpetas» en el hub y **solo consulta** (Carpetas de evidencias V1, sacdia-backend #747, sacdia-app #335, sacdia-admin #359): tiene `folders.view` (con `annual_folders:read`) y no `folders.evaluate`, así que la cola, la carpeta y el apartado se abren sin acciones de escritura ni globo de conteo (`annual_folders: null`). **Unión** y Campo Local evalúan con `folders.evaluate`; la Unión confirma o rechaza (`confirm-union`, `folders.confirm_union`) los apartados `PREAPPROVED_LF` de carpetas con `requires_union_confirmation`. Un rechazo (del campo o de la Unión) deja la carpeta en `open` para que el club reenvíe desde la app. Ver [annual-folders-scoring.md](annual-folders-scoring.md), «Carpetas de evidencias V1».
 
 ### 3. Camporees de unión: aprobaciones
 
@@ -167,7 +168,7 @@ Configuración de la oferta de pedidos y de los insumos de un camporee de unión
 | Función | Unión | División |
 |---|---|---|
 | Inscripciones, solicitudes, operación, clubes, progreso anual | su unión | las uniones de su división |
-| Carpetas | evalúa y confirma o rechaza la sección preaprobada | evalúa con puntos; no confirma |
+| Carpetas | evalúa y confirma o rechaza el apartado preaprobado | solo consulta (`folders.view`); no evalúa ni confirma |
 | Aprobaciones de camporees de unión | sí | no |
 | Pedidos e insumos de camporee de unión | sí | no |
 | Informes mensuales | su unión | su división |
@@ -218,7 +219,7 @@ No hay cambio de interfaz. El catálogo de pantallas (`src/lib/auth/screen-catal
 |---|---|---|
 | `supervision-hub` | `/supervision` | `supervision.app_view` |
 | `supervision-enrollments` | `/supervision/enrollments` | `club_enrollments.validate` |
-| `supervision-folders` | `/supervision/folders` (sirve también `/:folderId`) | `folders.evaluate` |
+| `supervision-folders` | `/supervision/folders` (sirve también `/:folderId`) | `folders.view` |
 | `supervision-requests` | `/supervision/requests` | `requests.review_territory` |
 | `supervision-operations` | `/supervision/operations` | `analytics.operations_dashboard` |
 | `supervision-clubs` | `/supervision/clubs` (sirve también `/:clubId`) | `clubs.view_territory` |

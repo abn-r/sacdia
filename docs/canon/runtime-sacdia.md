@@ -263,11 +263,12 @@ El contexto de autorización resuelto (`AuthorizationContextService`) se cachea 
 
 Las superficies sensibles del usuario (`health`, `emergency_contacts`, `guardianship`, `post_registration`) se resuelven por owner o contexto sobre `userId`, con compatibilidad transicional con permisos `users:*`.
 
-### 7.4 Política read-wider-than-write en `annual_folders:evaluate`
+### 7.4 Política read-wider-than-write en `annual_folders:evaluate` y `annual_folders:read`
 
 El módulo de evaluación de carpetas anuales aplica una política deliberada de lectura más amplia que escritura sobre el permiso `annual_folders:evaluate`:
 
 - **Operaciones de escritura** (`POST .../evaluate`, `POST .../confirm-union`, `POST .../reopen`, `PATCH evidences/:evidenceId/reviewer-note`) requieren el permiso con `type: 'global'`. Solo actores LF y de unión con alcance global pueden mutar el estado de evaluación.
+- **Cola de revisión** (`GET /annual-folders/evaluation/queue`) acepta `annual_folders:evaluate` o `annual_folders:read` (modo `any`, recurso `global`). `annual_folders:read` (Carpetas de evidencias V1) es solo consulta: lo tienen los roles que evalúan y `director-dia` y `assistant-dia`, que dejan de tener `evaluate`. Las capabilities lo reflejan: `folders.view` (lectura) frente a `folders.evaluate` (escritura). Los coordinadores no tienen ninguno.
 - **Operación de lectura** (`GET /annual-folders/:folderId/evaluations`) acepta `annual_folders:evaluate` o `evidence_folders:read`, pero el servicio vuelve a validar el recurso real: el usuario debe tener el permiso en el club dueño de la carpeta, o ser actor institucional con permiso global y territorio LF/Unión coincidente.
 
 Esta asimetría es intencional: los usuarios club-scoped ven el estado de sus propias carpetas, mientras que la mutación queda restringida a actores LF y de unión. IMPORTANTE: una asignación/permisos en otro club no habilita lectura ni envío sobre la carpeta de este club; el chequeo final vive en `AnnualFoldersService`.
