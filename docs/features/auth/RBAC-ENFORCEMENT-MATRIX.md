@@ -84,7 +84,7 @@ El tenant que llega en body o query sin `bind` queda inventariado en `tenant-bod
 | `club_instances:read` | Ver instancias | `club` | permiso global territorial o contexto club | Admin y App |
 | `club_instances:create` | Crear instancia | `club` | permiso global territorial o active assignment compatible | Admin |
 | `club_instances:update` | Editar instancia | `club_instance` | permiso efectivo + asignacion activa exacta o bypass global | Admin y App |
-| `club_roles:read` | Ver miembros y asignaciones | `club` | permiso global territorial o contexto club | Admin y App |
+| `club_roles:read` | Ver miembros y asignaciones | `club` | permiso global territorial o contexto club. Consejeros de clase (`GET .../sections/:sectionId/class-counselor-assignments`, sacdia-backend #748): también coordinadores (`coordinatorSections`: su alcance cubre la sección) y pastores (`pastorDistrict`: club de un distrito que atienden, sin `users.email`); solo lectura | Admin y App |
 | `club_members:approve` | Listar no inscritos del año vigente (`GET /club-sections/:sectionId/annual-continuations`) | `club_section` | permiso + `@AuthorizationResource` club_section (idParam: sectionId) | Admin |
 | `club_members:approve` | Inscribir no inscritos (`POST /club-sections/:sectionId/annual-continuations`) | `club_section` | permiso + `@AuthorizationResource` club_section (idParam: sectionId). Owner del perfil **no** autoriza. | Admin |
 | `registration:complete` | Autoinscripción anual (`POST /users/:userId/membership/annual-enroll`) | `user` | Guard: permiso + owner bypass. Servicio: **403** `ANNUAL_ENROLL_REQUIRES_DIRECTIVE` (D01). Sin efectos. | App |
