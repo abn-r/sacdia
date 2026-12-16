@@ -350,11 +350,10 @@ El mismo tono en el chip y en el badge. Están en los cuatro idiomas (`messages/
 ### Contrato con el backend
 
 - Campos nuevos de la API y `local_field_id`: `docs/api/ENDPOINTS-LIVE-REFERENCE.md`, «Campos de Investiduras V4».
-- `resolved_at` por persona: migración `20261215160000_investiture_people_resolved_at`, aplicada en Neon `development`; `staging` y `production` quedan por aplicar. Ver `docs/database/SCHEMA-REFERENCE.md`.
+- `resolved_at` por persona: migración `20261215160000_investiture_people_resolved_at`, aplicada en las 3 ramas de Neon (`staging` y `production` el 2026-12-16). Ver `docs/database/SCHEMA-REFERENCE.md`.
 
 ## Gaps y pendientes
 
-- La migración `20261215160000_investiture_people_resolved_at` falta en Neon `staging` y `production`. Hay que aplicarla antes de desplegar este backend en esos entornos: sin la columna, cada escritura de `resolved_at` falla.
 - Las pantallas de presentar y autorizar (panel y app) ya están en `development`; los planes `docs/plans/2026-10-08-investidura-ui-*.md` quedan como registro de su diseño.
 - No hay notificaciones asociadas a la vía anterior; la solicitud nueva avisa en la bandeja de la app.
 - No hay reportes de investiduras por periodo/campo local/club — Iteracion 2.
