@@ -95,9 +95,10 @@ Exact paths pueden variar según el controller — los handlers son los 5 canoni
 Admin web (tras el studio admin reset, sacdia-admin `6bed06e`, 2026-07-14):
 
 - la ruta `/dashboard/validation` ya no existe;
-- la bandeja vigente es `/dashboard/clubs/validations` (`src/app/(dashboard)/dashboard/clubs/validations/page.tsx`, componentes en `src/components/clubs/validations/` y `src/components/validation/`);
-- el gate de la pantalla es `validations-investitures` en el screen catalog (`src/lib/auth/screen-catalog/screens/clubs.ts`) con `validation:read`; la entrada del sidebar ("Validaciones" → "Investiduras de club") usa el mismo id;
-- el cliente HTTP vive en `src/lib/api/validation.ts` (`/validation/pending`, `/validation/:entityType/:entityId/history`, `/validation/eligibility/:userId`, `/validation/submit`).
+- la bandeja vigente es `/dashboard/clubs/validations`, «Especialidades y clases» (`src/app/(dashboard)/dashboard/clubs/validations/page.tsx`, componentes en `src/components/clubs/validations/`); desde Especialidades y clases V2 (en `development`: sacdia-backend #751 y sacdia-admin #364) decide especialidades y requisitos de clase por `/evidence-review/*`, no por `/validation/*` (ver `docs/features/validacion-evidencias.md`);
+- el gate de la pantalla es `validations-investitures` en el screen catalog (`src/lib/auth/screen-catalog/screens/clubs.ts`) con la capability `coordination.hub_view` (antes solo `validation:read`; Unión y División la pierden); la entrada del sidebar usa el mismo id;
+- `src/lib/api/validation.ts` y `validation-normalize.ts` ya no existen en el panel; el cliente de la pantalla es `src/lib/api/evidence-review.ts`. `/dashboard/honor-instructor-proposals` redirige a `?tab=instructors`;
+- en el backend, `ReviewValidationDto` (`POST /validation/:entityType/:entityId/review`) acepta `approved` y `rejected` en cualquier combinación de mayúsculas, y `ValidationService` ya no cuenta las especialidades pendientes de las bandejas: lo hace `EvidenceReviewService` (`/review-queues/counts`, claves `honors` y `evidence`).
 
 App móvil:
 
