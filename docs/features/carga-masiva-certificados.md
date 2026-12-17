@@ -204,7 +204,7 @@ Enviar el expediente exige al menos una fila completa y un archivo `CONFIRMED` c
   - Detalle (además de lo anterior suma `file.uploaded_at` y `uploaded_at` en el archivo del intento anterior): migas y cabecera con las acciones Rechazar y Validar (ocultas si no está pendiente; si es `SELF_REVIEW`, se muestra el motivo). Visor del archivo a la izquierda; a la derecha Estado (con historial en hoja), Cotejo (Nombre, Clase, Fecha, Firmas y sello con Coincide / No; un «No» cambia la acción principal a «Rechazar con este motivo» con el motivo escrito), «Lo que SACDIA ya revisó» (nacimiento, edad contra el mínimo, año y línea de Guía Mayor), Intento anterior (con hoja para ver su archivo), Solicitud y «Al validar». Tras decidir, la barra «Abrir la siguiente».
   - Rechazo: motivos rápidos y texto de 5 a 500 caracteres; validar admite comentario opcional de hasta 1000. Cada error de validación (`CERTIFICATE_IMPORT_BIRTHDAY_REQUIRED`, `..._DATE_REQUIRED`, `..._CLASS_MINIMUM_AGE_REQUIRED`, `..._AGE_BELOW_MINIMUM`, `..._YEAR_NOT_FOUND`, `..._YEAR_AMBIGUOUS`, `..._AUTHORIZATION_PENDING`, `..._REVISION_CONFLICT`, `..._DECISION_IMMUTABLE`, `..._INSTITUTIONAL_SELF_REVIEW`) se traduce a su frase con salida.
 - **App.** Sin cambios: ya avisa que las filas GM-02 / GM-03 van a revisión institucional y no bloquea el envío.
-- **Migración.** `20261217120000` aplicada en la rama Neon `development`; `staging` y `production` pendientes.
+- **Migración.** `20261217120000` aplicada en las 3 ramas de Neon.
 
 Tres vías distintas:
 
