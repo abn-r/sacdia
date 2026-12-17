@@ -2,17 +2,17 @@
 
 Generado: 2026-03-14
 Fuente: Reality Matrix + Canon verification
-**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-09 hay seguimientos abiertos de seguridad y producto de Progreso anual e Inicio (H2, H5, H6, H7), en la sección «Inicio y Progreso anual V2: seguimientos (2026-12-09)». El seguimiento de Actividades (A1) se cerró el 2026-12-11 (sacdia-backend #726). Desde 2026-12-11 hay un seguimiento abierto de Seguros (S1), en la sección «Seguros V2: seguimientos (2026-12-11)». Desde 2026-12-17 hay una decisión de producto abierta de Constancias de consejería (C1, vigencia del curso), en la sección «Constancias de consejería V2: vigencia del curso (2026-12-17)».
+**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-09 hay seguimientos abiertos de seguridad y producto de Progreso anual e Inicio (H2, H5, H6, H7), en la sección «Inicio y Progreso anual V2: seguimientos (2026-12-09)». El seguimiento de Actividades (A1) se cerró el 2026-12-11 (sacdia-backend #726). Desde 2026-12-11 hay un seguimiento abierto de Seguros (S1), en la sección «Seguros V2: seguimientos (2026-12-11)». La decisión de Constancias de consejería (C1, vigencia del curso) se cerró el 2026-12-17.
 
 ---
 
 ## Constancias de consejería V2: vigencia del curso (2026-12-17)
 
-**Estado: ABIERTA (decisión de producto).** La pantalla del panel (sacdia-admin #362, sacdia-backend #749) deja elegir la vigencia al aprobar: sin vencimiento (por omisión), 1 año, 2 años u otra fecha futura.
+**Estado: CERRADA (2026-12-17). En `development` (sacdia-backend #753, sacdia-admin #366, sacdia-app #337).** La constancia vale el año eclesiástico vigente, porque los consejeros toman el curso cada año.
 
 | # | Seguimiento | Estado en el código | Qué falta |
 | --- | --- | --- | --- |
-| C1 | Vigencia de la constancia de consejería (`expires_at` al aprobar) | Opcional; el panel propone «Sin vencimiento» por omisión. Una aprobada sin vencimiento cuenta siempre para `RoleRequirementService` | Decidir si el curso vence y cuánto dura. Si vence, fijar el atajo por omisión en el panel |
+| C1 | Vigencia de la constancia de consejería (`expires_at` al aprobar) | **Cerrado.** Al aprobar, `expires_at` es el último día del año eclesiástico vigente, sin importar la fecha del curso; el revisor ya no la elige y el `expires_at` del body se ignora. La migración `20261217140000_service_credentials_yearly_expiry` dio a las aprobadas sin vencimiento el cierre del año en que se aprobaron | — |
 
 ---
 
