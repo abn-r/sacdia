@@ -358,7 +358,7 @@ POST /api/v1/evidence-review/honor/:id/reject
 
 `EvidenceReviewService` delega las acciones de honor al `HonorValidationWorkflowService`, para evitar reglas duplicadas.
 
-El detalle de un honor (`GET /evidence-review/honor/:id`) agrega `instructor` (sin foto ni correo) y `completed_at`, y el panel los muestra. La cola de propuestas de instructor es otra pantalla: `/dashboard/honor-instructor-proposals`, para `super-admin`, `admin`, `assistant-admin`, `director-lf` y `assistant-lf`.
+El detalle de un honor (`GET /evidence-review/honor/:id`) agrega `instructor` (sin foto ni correo) y `completed_at`, y el panel los muestra. La cola de propuestas de instructor es la pestaña «Instructores» de «Especialidades y clases» (`/dashboard/clubs/validations?tab=instructors`, capability `honors.review_instructor_proposals`: `super-admin`, `admin`, `assistant-admin`, `director-lf` y `assistant-lf`); `/dashboard/honor-instructor-proposals` solo redirige ahí. El panel decide las especialidades con `POST /evidence-review/honor/:id/approve|reject` (con sus archivos), ya no con `/validation/:entityType/:entityId/review`. En `development` (sacdia-backend #751 y sacdia-admin #364): `GET /admin/honor-instructor-proposals` acepta `q` y suma imagen, categoría y `approved_at` de la especialidad y club, tipo de club y campo local del miembro; el `honor_review_packet` suma `parent_id` y `full_label` por requisito. Ver `validacion-evidencias.md`.
 
 El detalle de un honor pendiente expone `honor_review_packet` y el panel muestra el modo de finalizacion, formato completado si aplica, avance del honor, conteo de requisitos, porcentaje completado, respuestas textuales y evidencias asociadas a requisitos. Esto evita que el revisor apruebe/rechace mirando solo archivos generales.
 

@@ -17,7 +17,10 @@ un miembro en clases u honores, y registre una aprobación o un rechazo justific
 - **Carga:** miembro o consejero, según la descripción del dominio. El permiso y
   punto de entrada exactos de cada modalidad de carga siguen pendientes de revisión.
 - **Revisión:** el contrato de `/evidence-review/*` exige autenticación, un rol
-  global entre `admin`, `super-admin`, `coordinator`, y `validation:review`.
+  global entre `admin`, `super-admin`, `coordinator`, y `validation:review`. En el
+  panel, la pantalla «Especialidades y clases» (`/dashboard/clubs/validations`) la
+  abre quien tiene la capability `coordination.hub_view`: ese mismo conjunto de
+  roles; Unión y División ya no la ven.
 - **Sistema:** ofrece cola/detalle y registra las decisiones en un historial.
 - **Contexto:** el alcance de datos permitido por cuenta no queda demostrado solo
   por la lista de roles. No se asume acceso a cualquier miembro o territorio.
@@ -27,7 +30,7 @@ un miembro en clases u honores, y registre una aprobación o un rechazo justific
 | Paso | Responsable | Acción | Resultado |
 |---|---|---|---|
 | 1 | Miembro o consejero | Prepara, carga y presenta la evidencia según el flujo del tipo | Evidencia presentada; la carga aislada no prueba envío a revisión |
-| 2 | Sistema | Presenta evidencias pendientes | Cola consultable y filtrable por tipo |
+| 2 | Sistema | Presenta evidencias pendientes | Cola en pestañas (Especialidades, Requisitos de clase, Instructores) con búsqueda y filtros por campo local, club y tipo de club, plazo de 7 días y pestaña «Resueltas» con lo decidido en los últimos 30 días |
 | 3 | Revisor autorizado | Abre detalle y revisa los archivos | Evaluación humana; ver el archivo no lo aprueba |
 | 4a | Revisor autorizado | Confirma aprobación | Decisión registrada e historial consultable |
 | 4b | Revisor autorizado | Rechaza e indica motivo | Rechazo registrado e historial consultable |
@@ -45,7 +48,9 @@ pendiente; el diagrama comienza en la evidencia presentada al circuito de revisi
 
 1. La cola genérica cubre **clases y honores**, no carpetas anuales.
 2. Aprobar requiere confirmación; rechazar requiere motivo.
-3. Las operaciones masivas solo permiten evidencias del mismo tipo.
+3. Las operaciones masivas solo permiten evidencias del mismo tipo; el panel solo
+   ofrece aprobar varios en «Requisitos de clase». Rechazar es siempre de uno en uno,
+   con motivo de 5 a 500 caracteres.
 4. Las decisiones deben dejar historial por evidencia.
 5. La documentación indica archivos privados mediante URLs firmadas y un visor PDF
    autenticado en el panel: no confundir archivo privado con URL pública permanente.
