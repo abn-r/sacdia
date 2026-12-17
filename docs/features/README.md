@@ -56,7 +56,7 @@
 | `camporee-supplies` | [camporee-supplies.md](camporee-supplies.md) | Documento presente | `IMPLEMENTADO PARCIAL` |
 | `camporee-venues` | [camporee-venues.md](camporee-venues.md) | Documento presente | `IMPLEMENTADO` |
 | `camporees` | [camporees.md](camporees.md) | Documento presente | `IMPLEMENTADO` |
-| `carga-masiva-certificados` | [carga-masiva-certificados.md](carga-masiva-certificados.md) | Documento presente | `IMPLEMENTADO` (OCR con ADC y `pdf-lib`, PR #448 mergeado; rediseño con instructor, catálogos, `ocr_state`, páginas y borrado de borrador desde 2026-10-12) |
+| `carga-masiva-certificados` | [carga-masiva-certificados.md](carga-masiva-certificados.md) | Documento presente | `IMPLEMENTADO` (OCR con ADC y `pdf-lib`, PR #448 mergeado; rediseño con instructor, catálogos, `ocr_state`, páginas y borrado de borrador desde 2026-10-12; Cargas por certificado V2 con cola por pestañas, detalle por certificado y avisos al miembro desde 2026-12-17, backend #750, admin #363, app #336) |
 | `carpetas-evidencias` | [carpetas-evidencias.md](carpetas-evidencias.md) | Documento presente | `DEPRECATED` |
 | `catalogos` | [catalogos.md](catalogos.md) | Documento presente (2026-12-14: validación del año eclesiástico en `development` (sacdia-backend #733, sacdia-admin #349 y sacdia-app #332)) | `IMPLEMENTADO` |
 | `certificaciones-guias-mayores` | [certificaciones-guias-mayores.md](certificaciones-guias-mayores.md) | Documento presente | `IMPLEMENTADO` (reglas de abandono y mutabilidad de la inscripción desde 2026-10-12; Certificaciones V2 «Seguimiento por situación» en el panel desde 2026-12-15, sacdia-backend #737 y sacdia-admin #352) |

@@ -2,7 +2,7 @@
 
 **Estado**: IMPLEMENTADO (en `development`). La variante de OCR con ADC y la validación de PDF con `pdf-lib` entraron con la PR #448 de sacdia-backend (2026-10-07); el proxy keyless (`OCR_MODE=remote`) está aprobado en local y no desplegado.
 
-Superficies en `development`: backend `src/certificate-bulk-imports` (28 rutas) y `src/instructors`, admin `/dashboard/certificate-bulk-imports*`, `/dashboard/institutional-certificate-requests*` y `/dashboard/honor-instructor-proposals`, app `lib/features/certificate_import`.
+Superficies en `development`: backend `src/certificate-bulk-imports` (26 rutas) y `src/instructors`, admin `/dashboard/certificate-bulk-imports*`, `/dashboard/institutional-certificate-requests*` y `/dashboard/honor-instructor-proposals`, app `lib/features/certificate_import`.
 
 **Rediseño (2026-10-12, implementado):** catálogos de especialidades y clases con nombres en las filas, instructor opcional, rango de fechas 1960-01-01..hoy, estado de lectura (`ocr_state`), archivo y página de origen de cada fila, borrado de borradores y revisión de Campo Local con instructor y conflicto. Backend #473 a #476 y #478, admin #227 a #229, app #161 a #170. Ver «Rediseño: instructor, catálogos, fechas, lectura y páginas». Plan y estado por slice: `docs/plans/2026-10-09-certificate-import-instructor-data-model.md`.
 
@@ -51,12 +51,12 @@ Desde backend #699, `certificates:import` también está en `GUARDIAN_VERIFIED_S
 
 | Metodo | Path | Descripcion |
 |---|---|---|
-| GET | `/api/v1/admin/certificate-bulk-imports/pending` | Listar lotes pendientes del scope del revisor |
-| GET | `/api/v1/admin/certificate-bulk-imports/:batchId` | Detalle de lote para revision |
-| POST | `/api/v1/admin/certificate-bulk-imports/:batchId/approve` | Aprobar filas pendientes del lote |
-| POST | `/api/v1/admin/certificate-bulk-imports/:batchId/reject` | Rechazar lote y pedir correccion |
+| GET | `/api/v1/admin/certificate-bulk-imports` | Cola por pestaña (`tab`: `decide`, `member` o `done`; `search`, `local_field_id` solo para revisores globales, `club_type_id`, `page`, `limit`) con conteos en `meta` |
+| GET | `/api/v1/admin/certificate-bulk-imports/:batchId` | Detalle de lote para revisión |
 | POST | `/api/v1/admin/certificate-bulk-imports/:batchId/items/:itemId/approve` | Aprobar una fila |
 | POST | `/api/v1/admin/certificate-bulk-imports/:batchId/items/:itemId/reject` | Rechazar una fila con motivo |
+
+Cargas por certificado V2 (backend #750, admin #363, app #336) reemplazó `GET .../pending` por el listado con pestañas y retiró `POST .../:batchId/approve` y `.../reject` (solo rechazaban: cada fila se decide sola). Contrato campo por campo en `docs/api/ENDPOINTS-LIVE-REFERENCE.md` §«admin-certificate-bulk-imports».
 
 La cola de propuestas de instructor sobre especialidades ya aprobadas (`/api/v1/admin/honor-instructor-proposals`) tiene el mismo revisor y alcance; ver [honores](honores.md).
 
@@ -128,11 +128,42 @@ Vigente en `development` desde 2026-11-22 (sacdia-app#278 y sacdia-backend#669).
 
 ## UX admin
 
-- Bandeja de Campo Local con KPIs, filtros y tabla de lotes.
-- Detalle split view: comprobante sticky + datos/filas/auditoria.
-- Aprobacion por lote o por fila.
-- El detalle muestra el estado de lectura (`ocr_state`), el instructor de cada especialidad (sin correo ni foto), un aviso cuando hay `instructor_conflict` (la especialidad ya estaba aprobada con otro instructor y se conservó) y el archivo y página de cada fila.
+Vigente en `development` desde 2026-12-17 (Cargas por certificado V2: backend #750, admin #363, app #336). Diseño V1 «Pestañas y detalle».
+
+### Cola
+
+- Título y una frase con lo que espera (`meta.open_items` certificados por decidir y la carga más antigua, `meta.oldest_submitted_at`). Sin tiles de cifras.
+- Tres pestañas con su conteo (`meta.counts`): **Por decidir** (`decide`), **Con el miembro** (`member`) y **Terminadas** (`done`). Cada carga está en una sola, según sus filas visibles (activas y no institucionales `GM-02`/`GM-03`); el estado del lote no decide la pestaña:
+  - `decide`: alguna fila visible `SUBMITTED` o `RESUBMITTED`. Orden: la más antigua primero (`submitted_at`).
+  - `member`: nada por decidir y alguna fila `REJECTED`; espera la corrección del miembro. Orden: `reviewed_at` descendente.
+  - `done`: nada por decidir ni rechazado y alguna fila `APPROVED`. Orden: `reviewed_at` descendente.
+- Búsqueda (`?q=`, hasta 100 caracteres), selector de Campo Local solo si `meta.scope.global` (con `meta.fields`) y selector de tipo de club (`club_type_id`). Los conteos de las pestañas respetan búsqueda y filtros.
+- Tabla con logo de la sección en columna propia (tooltip con el nombre), miembro y club (más el Campo Local para revisores globales), hasta cinco insignias de certificados con «+N» y un resumen («2 especialidades y 1 clase»), el avance de la pestaña y la fecha de «Enviada», «Devuelta» o «Terminada» con su antigüedad; una carga con 7 días o más de espera se marca tardía. Lista en móvil, estados vacíos por pestaña, error y carga.
+- `member_club` es la sección de club actual del miembro: la asignación activa (`active` y `status = 'active'`) y, si hay varias, la de `users_pr.active_club_assignment_id` o la más reciente. `null` si no tiene.
+
+### Detalle
+
+- Migas, nombre del miembro, datos (logo de sección, club, «Enviada el …», «N archivos») y el chip «N certificados por decidir de M». El botón «Historial» abre una hoja con los eventos: autor (`performed_by`), acción en palabras, fecha y comentario.
+- Dos columnas: tarjetas por certificado (primero «Por decidir», luego «Decididos») y a su lado el visor del comprobante fijo (tira de archivos con miniaturas, paginador de PDF y diálogo de zoom). Bajo 1100 px el comprobante va primero.
+- Cada tarjeta lleva la insignia de la especialidad (`honor_image`, nunca achatada) o el logo de la clase, el título y un chip de estado. Compara «Dice el certificado» (texto leído y enlace a la página, que mueve el visor) con «Se registrará al aprobar» (especialidad o clase, fecha e instructor). Los avisos van en palabras: edad, autorización de investidura (con enlace a Investiduras), año eclesiástico no encontrado, fecha fuera de rango, reconciliación de inscripción, `GM-01`, conflicto de instructor y la corrección del miembro («antes …», de `last_correction`).
+- Acciones por tarjeta: **Aprobar** (deshabilitado con el motivo en palabras si hay bloqueos de aprobación), **Devolver al miembro** (motivo en línea de 5 a 500 caracteres con contador y cuatro motivos rápidos) y un comentario opcional de hasta 1000 caracteres. Al decidir, el foco pasa a la siguiente tarjeta abierta o al aviso de terminado con «Siguiente carga». Sin diálogos de aprobar o rechazar el lote.
+- Si `institutional_item_count > 0`, una nota indica que las filas de Guía Mayor Avanzado e Instructor no se ven aquí: van a Validación GM.
+- El detalle conserva el estado de lectura (`ocr_state`), el instructor de cada especialidad (sin correo ni foto), `instructor_conflict` y el archivo y página de cada fila. Textos en es, en, fr y pt-BR.
 - Rechazo siempre requiere motivo visible para el miembro.
+
+### Avisos al miembro
+
+Tras decidir una fila visible, el backend avisa al miembro con `NotificationsService.notifySafe` (nunca rompe la decisión). Fuente `certificate-imports:reviewed`, categoría `approvals` (`notification-source-map.constants.ts`). Datos: `{ type: 'certificate_import', entity_id: <batchId>, action: 'batch_reviewed' | 'item_rejected', route: '/certificate-import/<batchId>/status' }`.
+
+- Si el lote no tiene ninguna fila activa por decidir (cuentan también las institucionales): un resumen «Revisamos tus certificados» con «{n} aprobados y {m} para corregir.» (se omite la parte en cero).
+- Si quedan filas abiertas y la decisión fue devolver: «Un certificado necesita corrección», con «{título}: {motivo}».
+- Si quedan filas abiertas y la decisión fue aprobar: ningún aviso.
+
+La lógica vive en `CertificateImportReviewNotifier.afterDecision(batchId, decision, item?)`, exportado por `CertificateBulkImportsModule` para que otras bandejas que decidan filas de una carga (Validación GM) lo llamen después de decidir. La app permite la ruta `/certificate-import/<uuid>/status` en la lista blanca de rutas de las notificaciones push (`_allowedParametricRoutePatterns` de `push_notification_service.dart`).
+
+### Historial de correcciones
+
+El evento `ITEM_RESUBMITTED` guarda `changed_fields` y `previous` (`honor_name`, `class_name`, `completed_at`, `instructor_name` de antes, solo de los campos cambiados). Los eventos anteriores no traen `previous`: el detalle los muestra sin el «antes».
 
 ## Invariantes
 
