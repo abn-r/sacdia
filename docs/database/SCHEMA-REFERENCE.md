@@ -888,7 +888,8 @@ Una fila por año eclesiástico cerrado o en cierre (sacdia-backend #733; migrac
   - `request_context JSONB?` — solo filas `source='http'`: `{ method, path, status_code, duration_ms, ip, user_agent }`. Nunca contiene el body del request.
   - Índice `idx_audit_logs_created` sobre `created_at` para retención y consultas por rango temporal.
 - `correlation_id` enlaza todas las filas escritas durante un mismo request HTTP (contexto `AsyncLocalStorage`; honra header `x-request-id` si es UUID válido).
-- Desde `20261217190000_audit_logs_append_only` (Auditoría V2, backend #754): trigger `trg_audit_logs_append_only` (`BEFORE UPDATE OR DELETE FOR EACH ROW`, función `audit_logs_append_only_guard()`) rechaza todo `DELETE` y todo `UPDATE` salvo el `club_id` → `NULL` de la FK `ON DELETE SET NULL`. `TRUNCATE` no se bloquea. Aplicada en Neon development.
+- Desde `20261217190000_audit_logs_append_only` (Auditoría V2, backend #754): trigger `trg_audit_logs_append_only` (`BEFORE UPDATE OR DELETE FOR EACH ROW`, función `audit_logs_append_only_guard()`) rechaza todo `DELETE` y todo `UPDATE` salvo el `club_id` → `NULL` de la FK `ON DELETE SET NULL`. `TRUNCATE` no se bloquea. Aplicada en las 3 ramas de Neon (development 2026-12-17; staging y production 2026-12-18).
+- Desde `20261218120000_audit_logs_retention_purge` (retención de auditoría, backend #758): la misma función deja pasar un `DELETE` solo si la transacción trae `SET LOCAL sacdia.audit_purge = 'on'` y la fila no tiene `event_key`. El `UPDATE` no cambia. Aplicada en Neon development.
 - Filas de sesión (`entity_type = 'auth'`): `LOGIN`, `LOGIN_FAILED` (con `request_context.login_identifier` enmascarado y `target_user_id` si la cuenta existe) y `LOGOUT`.
 - Ver `docs/features/audit-log.md` para el diseño completo del trail.
 

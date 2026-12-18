@@ -68,6 +68,7 @@ monthly-reports/{year}/{month-padded}/{clubEnrollmentId}/{monthlyReportId}.pdf
 | `CAMPOREE_PAYMENT_VOUCHERS` | `sacdia-camporee-payment-vouchers` | `camporee-payments` (defecto igual) | Privado |
 | `CERTIFICATION_EVIDENCE` | `sacdia-certification-evidence` | `certifications/evidence` (defecto igual). También guarda las constancias de consejería bajo `service-credentials/{userId}/{credentialId}/` (dentro del mismo prefijo) | Privado |
 | `CERTIFICATE_IMPORTS` | sin valor en `.env.example` | defecto `certificate-imports` | Privado |
+| `AUDIT_ARCHIVE` | `R2_BUCKET_AUDIT_ARCHIVE` (opcional al arrancar; sin él la retención falla cerrada y no borra) | `audit-logs/archive` (defecto igual) | Privado. Sin regla de expiración: es la única copia de los eventos borrados por la retención de auditoría |
 
 Notas:
 

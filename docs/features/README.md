@@ -31,9 +31,9 @@
 | Señal | Cantidad | Evidencia |
 |---|---:|---|
 | Dominios registrados | 56 | filas de la tabla de abajo (52 documentos en `docs/features/` + 2 dominios en `docs/canon/runtime-rankings.md` + `requests` en `docs/canon/runtime-requests.md` + `data-export` en `docs/architecture/DATA-EXPORT.md`) |
-| Estado funcional `IMPLEMENTADO` | 44 | declarado en los documentos de dominio |
+| Estado funcional `IMPLEMENTADO` | 45 | declarado en los documentos de dominio |
 | Estado funcional `IMPLEMENTADO PARCIAL` | 7 | `camporee-events`; `camporee-orders`; `camporee-supplies`; `family-profiles`; `i18n`; `informes-trimestrales-anuales`; `soporte` |
-| Estado funcional `PARCIAL` | 2 | `audit-log`; `institutional-history` |
+| Estado funcional `PARCIAL` | 1 | `institutional-history` |
 | Estado funcional `NO CANON` | 1 | `infrastructure` (infraestructura operativa) |
 | Estado `ACTIVE` con canon externo | 1 | `achievements` |
 | Estado `DEPRECATED` | 1 | `carpetas-evidencias` (retirado antes de producción) |
@@ -49,7 +49,7 @@
 | `annual-folders-scoring` | [annual-folders-scoring.md](annual-folders-scoring.md) | Documento presente | `IMPLEMENTADO` (nota 2026-12-15: Carpetas de evidencias V1, con revisión por situación de la carpeta, rechazo del campo, historial por apartado, regla de cierre y `annual_folders:read` de solo consulta para División; en `development` (sacdia-backend #747, sacdia-app #335, sacdia-admin #359), ver el documento; nota 2026-12-09: «Progreso anual» V2 con una pantalla de pestañas, página del club y recalcular solo para administración; en `development` (sacdia-backend #725, sacdia-admin #344), ver el documento) |
 | `aprobaciones-camporees` | [aprobaciones-camporees.md](aprobaciones-camporees.md) | Documento presente | `IMPLEMENTADO` |
 | `aprobaciones-masivas` | [aprobaciones-masivas.md](aprobaciones-masivas.md) | Documento presente | `IMPLEMENTADO` |
-| `audit-log` | [audit-log.md](audit-log.md) | Documento presente (2026-12-17: Auditoría V2 «Bitácora y hoja» en `development` (sacdia-backend #754, sacdia-admin #367): pestañas con conteos, hoja con antes/después y «Seguir el rastro», login atribuido y trigger de solo agregar; migración `20261217190000`; falta la retención, Fase 3) | `PARCIAL` |
+| `audit-log` | [audit-log.md](audit-log.md) | Documento presente (2026-12-17: Auditoría V2 «Bitácora y hoja» (sacdia-backend #754, sacdia-admin #367); 2026-12-18: retención a 24 meses con archivo en R2, críticos sin borrar (sacdia-backend #758, sacdia-admin #370), apagada hasta configurar el bucket) | `IMPLEMENTADO` |
 | `auth` | [auth.md](auth.md) | Documento presente | `IMPLEMENTADO` (modo de ingreso `onboarding_mode`, cuentas solo de panel e invitación de 7 días para cuentas creadas desde el panel desde 2026-11-22) |
 | `camporee-events` | [camporee-events.md](camporee-events.md) | Documento presente | `IMPLEMENTADO PARCIAL` |
 | `camporee-orders` | [camporee-orders.md](camporee-orders.md) | Documento presente | `IMPLEMENTADO PARCIAL` |
