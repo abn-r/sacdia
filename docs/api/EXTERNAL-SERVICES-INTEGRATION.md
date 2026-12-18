@@ -48,7 +48,7 @@ REDIS_URL=redis://default:password@host:port
 
 - ✅ Configuración en `src/config/bullmq.config.ts` (lee `REDIS_URL`; sin Redis válido las colas quedan deshabilitadas).
 - ✅ Colas registradas: `emails`, `notifications`, `achievements`, `background-jobs`, `master-honors` y `certificate-import-ocr`.
-- ✅ Monitoreo admin: `GET /api/v1/admin/analytics/jobs-overview`, `GET /api/v1/admin/analytics/queues/:queueName/health` y `POST /api/v1/admin/analytics/jobs/:queue/:jobId/retry` (super-admin).
+- ✅ Monitoreo admin: `GET /api/v1/admin/analytics/jobs-overview`, `GET /api/v1/admin/analytics/queues/:queueName/health` y `POST /api/v1/admin/analytics/jobs/:queue/:jobId/retry` (super-admin); las seis colas de BullMQ (sacdia-backend #755).
 - Sin Redis, el recálculo de rankings y la generación del informe mensual corren inline; la exportación de datos responde 503.
 
 ---

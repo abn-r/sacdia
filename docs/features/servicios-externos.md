@@ -29,7 +29,7 @@ Este documento describe cuatro integraciones transversales: Resend (correo), Bul
 | `master-honors` | `honors/master-honors-recalculation.processor.ts` | recálculo por `user`, `master-honor` o `all` |
 | `certificate-import-ocr` | `certificate-bulk-imports/ocr/certificate-ocr.processor.ts` (concurrencia 1) | OCR de un lote de certificados |
 
-- **Observabilidad**: `AnalyticsModule` registra `notifications`, `achievements`, `emails` y `background-jobs` para `GET /api/v1/admin/analytics/jobs-overview` y `queues/:queueName/health` (admin: `/dashboard/system/jobs`). `master-honors` y `certificate-import-ocr` no entran en ese panel.
+- **Observabilidad**: `AnalyticsModule` registra las seis colas (`notifications`, `emails`, `achievements`, `background-jobs`, `master-honors` y `certificate-import-ocr`) para `GET /api/v1/admin/analytics/jobs-overview` y `queues/:queueName/health` (admin: `/dashboard/system/jobs`). `master-honors` y `certificate-import-ocr` entran desde sacdia-backend #755.
 - **Sin Redis**: las rutas HTTP que encolan recálculo de rankings o el informe mensual corren en línea; la exportación de datos responde 503; el OCR responde `CERTIFICATE_IMPORT_OCR_UNAVAILABLE`.
 
 ## Google Vision (OCR de certificados)

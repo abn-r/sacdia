@@ -73,7 +73,7 @@ Las integraciones externas de infraestructura son Sentry (condicional), Redis (c
 | Better Auth | Configurado | No | Identity provider self-hosted (`src/better-auth/`) |
 
 ### Admin
-- `/dashboard/system/jobs` y `/dashboard/system/jobs/history` — colas BullMQ y ejecuciones de cron (`/admin/analytics/jobs-overview`, `/admin/analytics/cron-runs`)
+- `/dashboard/system/jobs` y `/dashboard/system/jobs/history` — colas BullMQ y ejecuciones de cron (`/admin/analytics/jobs-overview`, `/admin/analytics/cron-runs`, `/admin/cron-jobs`; 6 colas). Pantalla: ver docs/features/cron-automation.md
 - No hay pagina de health check
 
 ### App Movil
