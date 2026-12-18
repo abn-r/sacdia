@@ -2,23 +2,23 @@
 
 Generado: 2026-03-14
 Fuente: Reality Matrix + Canon verification
-**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-09 hay seguimientos abiertos de seguridad y producto de Progreso anual e Inicio (H2, H5, H6, H7), en la sección «Inicio y Progreso anual V2: seguimientos (2026-12-09)». El seguimiento de Actividades (A1) se cerró el 2026-12-11 (sacdia-backend #726). Desde 2026-12-11 hay un seguimiento abierto de Seguros (S1), en la sección «Seguros V2: seguimientos (2026-12-11)». La decisión de Constancias de consejería (C1, vigencia del curso) se cerró el 2026-12-17. Desde 2026-12-17 hay una pregunta de producto abierta sobre Sistema (reintentar, ejecutar y resolver), en la sección «Sistema V2: ¿quién reintenta, ejecuta y resuelve? (2026-12-17)».
+**Estado: SIN DECISIONES RBAC ABIERTAS** (las de 2026-11-04 y 2026-11-05 se cerraron el 2026-11-05). La condición de lanzamiento de perfiles familiares ya se cumple en `development` (la Fase 3 está integrada; ver «Perfiles familiares: restricción de lanzamiento», 2026-10-19). El bucket privado de R2 ya existe (2026-11-13); falta solo fijar su variable en Render antes del deploy. Desde 2026-12-09 hay seguimientos abiertos de seguridad y producto de Progreso anual e Inicio (H2, H5, H6, H7), en la sección «Inicio y Progreso anual V2: seguimientos (2026-12-09)». El seguimiento de Actividades (A1) se cerró el 2026-12-11 (sacdia-backend #726). Desde 2026-12-11 hay un seguimiento abierto de Seguros (S1), en la sección «Seguros V2: seguimientos (2026-12-11)». La decisión de Constancias de consejería (C1, vigencia del curso) se cerró el 2026-12-17. La pregunta de producto de Sistema (SY1: reintentar, ejecutar y resolver) se cerró el 2026-12-18: solo `super-admin`, por ahora.
 
 ---
 
 ## Sistema V2: ¿quién reintenta, ejecuta y resuelve? (2026-12-17)
 
-**Estado: ABIERTA. Regla vigente en `development` (sacdia-backend #755, sacdia-admin #368): solo `super-admin`.**
+**Estado: CERRADA (2026-12-18). En `development` (sacdia-backend #755, sacdia-admin #368).** Por decisión de producto, solo `super-admin` reintenta, ejecuta y resuelve, por ahora; `admin` y `assistant-admin` solo leen.
 
 Pregunta de producto: **¿Administrador y asistente de administración deben poder reintentar trabajos, ejecutar tareas a mano o marcar avisos de tareas como atendidos?**
 
 - **Hoy.** `admin` y `assistant-admin` leen todo en Sistema (colas, tareas con horario y próxima ejecución, avisos, salud de servicios e historial; `GET /admin/cron-jobs` es de lectura abierta a `admin` desde sacdia-backend #755), pero no pueden reintentar un trabajo fallido (`POST /admin/analytics/jobs/:queue/:jobId/retry`), ejecutar una tarea (`POST /admin/cron-jobs/:jobName/run`) ni resolver un aviso (`POST /admin/cron-alerts/:id/resolve`). Esas tres acciones son solo de `super-admin`; en el panel, las capacidades `run`, `retry` y `resolve_alert` de `admin-system-jobs` van con `system.jobs.run`.
-- **Se mantiene la regla actual.** Cambiarla toca los guards del backend (`@GlobalRoles` de esas tres rutas y la capacidad `system.jobs.run` en `capabilities.ts`) y el catálogo de pantallas del panel.
+- **Decisión (2026-12-18): se mantiene la regla.** Si se reabre, cambiarla toca los guards del backend (`@GlobalRoles` de esas tres rutas y la capacidad `system.jobs.run` en `capabilities.ts`) y el catálogo de pantallas del panel.
 - **D9.** El panel ya no muestra la cifra `completed` de cada cola: es lo que Redis conserva según las opciones de cada job, no un total diario (sacdia-admin #368).
 
 | # | Seguimiento | Estado en el código | Qué falta |
 | --- | --- | --- | --- |
-| SY1 | Reintentar, ejecutar y resolver para `admin` y `assistant-admin` | Solo `super-admin` en backend y panel | Decisión de producto; si se abre, cambiar los guards y el catálogo de pantallas en el mismo cambio |
+| SY1 | Reintentar, ejecutar y resolver para `admin` y `assistant-admin` | **Cerrado (2026-12-18).** Solo `super-admin`, por ahora, en backend y panel | — |
 
 ---
 
