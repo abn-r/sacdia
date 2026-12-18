@@ -8,7 +8,7 @@ El sistema RBAC (Role-Based Access Control) de SACDIA implementa un modelo de au
 
 Los permisos siguen la convencion `resource:action` (ej: `users:read_detail`, `health:read`, `emergency_contacts:update`). El sistema permite asignar permisos a roles (tabla pivote `role_permissions`) y, excepcionalmente, permisos directos a usuarios (`users_permissions`). La cadena de autorizacion se resuelve en runtime mediante guards de NestJS que consultan los permisos efectivos del usuario autenticado.
 
-El modulo RBAC esta disenado para ser administrado desde el panel admin, donde los administradores pueden gestionar permisos, ver roles con sus permisos asignados, y modificar la matriz de permisos. La app movil no tiene interfaz de RBAC pero consume el sistema implicitamente a traves de los guards que protegen cada endpoint.
+El modulo RBAC esta disenado para ser administrado desde el panel admin, donde los administradores pueden gestionar permisos, ver roles con sus permisos asignados, y modificar los permisos de cada rol. La app movil no tiene interfaz de RBAC pero consume el sistema implicitamente a traves de los guards que protegen cada endpoint.
 
 El sistema incluye un mecanismo de permisos sensibles para sub-recursos de usuario (salud, contactos de emergencia, representante legal, post-registro) que coexisten con los permisos legacy de la familia `users:*` durante un periodo transicional.
 
@@ -37,25 +37,25 @@ El sistema incluye un mecanismo de permisos sensibles para sub-recursos de usuar
 - **Sensitive Subresource Policy**: `src/common/guards/sensitive-user-subresource-policy.ts`
 - **19 endpoints RBAC admin** (`src/rbac/rbac.controller.ts`, más `POST /admin/rbac/bootstrap-admin`, público y protegido por `x-bootstrap-secret`). Todos exigen JWT; el rol global solo existe donde se indica `@GlobalRoles`, el resto depende del permiso:
   - `GET /api/v1/admin/rbac/permissions`, `GET .../permissions/:id` — Listar/obtener permisos (`permissions:read`)
-  - `POST /api/v1/admin/rbac/permissions`, `PATCH`/`DELETE .../permissions/:id` — Crear/actualizar/desactivar permiso (`@GlobalRoles('super-admin')` + `permissions:assign`)
-  - `GET /api/v1/admin/rbac/roles`, `GET .../roles/:id` — Listar/obtener roles con sus permisos (`roles:read`)
+  - El catálogo de permisos es de solo consulta desde Roles y permisos V2 (sacdia-backend #756): `POST /admin/rbac/permissions` y `PATCH`/`DELETE .../permissions/:id` se retiraron con sus DTO. Un permiso nuevo nace en una migración y el trigger de `super-admin` se lo concede (ver «Roles y permisos V2»)
+  - `GET /api/v1/admin/rbac/roles`, `GET .../roles/:id` - Listar/obtener roles con sus permisos (`roles:read`); la lista suma `users_count`, `permissions_count` y `last_change`
+  - `GET .../roles/:id/usage`, `GET .../roles/:id/holders`, `GET .../roles/:id/history` - Conteo, personas e historial de un rol (`roles:read`; `holders` e `history` desde sacdia-backend #756)
   - `POST /api/v1/admin/rbac/roles`, `PATCH`/`DELETE .../roles/:id` — Crear/actualizar/desactivar rol (`super-admin` + `permissions:assign`)
-  - `POST` / `PUT .../roles/:id/permissions`, `DELETE .../roles/:id/permissions/:permissionId` — Asignar, sincronizar o remover permisos de un rol (`super-admin` + `permissions:assign`)
+  - `POST` / `PUT .../roles/:id/permissions`, `DELETE .../roles/:id/permissions/:permissionId` - Asignar, sincronizar o remover permisos de un rol (`super-admin` + `permissions:assign`). Sobre el rol `super-admin` responden 403 `RBAC_ROLE_PROTECTED`
+  - `GET .../user-permissions` - Todos los permisos sueltos activos (`@GlobalRoles('super-admin')` + `permissions:read`; sacdia-backend #756)
   - `GET .../users/:userId/permissions` — Permisos directos de un usuario (`permissions:read`)
   - `POST .../users/:userId/permissions`, `DELETE .../users/:userId/permissions/:permissionId` — Grants directos (`super-admin` + `permissions:assign`)
   - `GET .../users/:userId/roles` — Roles globales de un usuario (`@GlobalRoles('admin', 'super-admin')` + `roles:read`)
   - `POST .../users/:userId/roles`, `DELETE .../users/:userId/roles/:roleId` — Asignar/revocar rol global (`@GlobalRoles('super-admin')` + `permissions:assign`; ver «Roles globales de usuario»)
 
 ### Admin
-- **Paginas de RBAC** (bajo Configuracion; ya no existe el hub `/dashboard/rbac`):
-  - `/dashboard/configuration/permissions` — CRUD completo de permisos
-  - `/dashboard/configuration/roles` (+ `/new`, `/[roleId]`) — Roles con asignacion de permisos
-  - `/dashboard/configuration/matrix` — Matriz interactiva roles vs permisos
-  - `/dashboard/rbac/user-permissions` — Permisos directos por usuario
-- Consume todos los endpoints del RbacModule
-- La matriz, el listado de roles y el selector de permisos muestran **etiquetas localizadas** (`rbac.permissions.*` / `rbac.permissionGroups.*`) y dejan la clave técnica `resource:action` como texto secundario. La descripción en inglés de la DB no es la etiqueta de UI.
-- Selector de permisos del rol (2026-09-17): agrupa por pantalla del catálogo, no por prefijo API. Filtro de superficie Panel / App / Compartidos (misma clave, un grant; chips si la clave vive en ambas). Dentro de cada pantalla: Ver / Alta y rutas / Acciones / Datos sensibles / Borrar. El check del grupo no marca sensibles ni delete. La clave `resource:action` queda en tooltip.
-- Super-admin puede copiar permisos de un rol a otro en `/dashboard/configuration/roles` (reemplazo total via `PUT /admin/rbac/roles/:id/permissions`). No se copia desde ni hacia `super-admin`.
+- **Pantalla de RBAC** (bajo Configuracion; ya no existe el hub `/dashboard/rbac`): una sola, `/dashboard/configuration/roles`, con pestañas **Roles**, **Permisos sueltos** y **Catálogo** (Roles y permisos V2, sacdia-admin #369). Ver «Roles y permisos V2» más abajo para las reglas.
+  - `/dashboard/configuration/roles/new` sigue siendo el modal de «Nuevo rol» (ruta interceptada con `FormPageFrame` de respaldo).
+  - Rutas legadas que solo redirigen: `/dashboard/configuration/roles/[roleId]` a `/roles?role=<id>`, `/dashboard/configuration/matrix` a la pestaña Roles (con `?role=` si lo trae), `/dashboard/configuration/permissions` a Catálogo y `/dashboard/rbac/user-permissions` a Permisos sueltos.
+- Consume los endpoints de lectura del RbacModule y, para escribir, `POST`/`PATCH`/`DELETE roles`, `PUT roles/:id/permissions` y `POST`/`DELETE users/:userId/permissions`.
+- El detalle del rol, el catálogo y la revisión antes de guardar muestran **etiquetas localizadas** (`rbac.permissions.*` / `rbac.permissionGroups.*`) y dejan la clave técnica `resource:action` como texto secundario. La descripción en inglés de la DB no es la etiqueta de UI.
+- Los permisos del rol se agrupan por área de pantalla del catálogo (`src/lib/rbac/permission-areas.ts`), no por prefijo API. La clave `resource:action` queda como texto secundario.
+- Super-admin copia permisos de un rol a otro con «Copiar de otro rol…» dentro del detalle (reemplazo total vía `PUT /admin/rbac/roles/:id/permissions`, que ahora pasa por la revisión antes de guardar). No se copia desde ni hacia `super-admin`.
 - El sidebar filtra por `authorization.effective.permissions` y, cuando el backend declara `@GlobalRoles`, también por roles globales. Ejemplo: editores `/dashboard/catalogs/*` (salvo certificaciones) requieren `admin`/`super-admin`; `catalogs:read` no alcanza.
 - El `viewAny` de cada hoja del menú es el permiso (y rol) del GET o acción principal que hace usable esa pantalla. No se mezclan permisos parientes en OR (`classes:read` no abre investidura). Un ítem de sidebar sin mapa se oculta (fail-closed). Las pestañas de una misma ruta se ocultan si el actor no puede cargar ese tab.
 - **Screen Capability Catalog** (`sacdia-admin/src/lib/auth/screen-catalog/`, 2026-09-15): un solo registro por pantalla (`id` = id del sidebar) con `viewAny` y una lista de capabilities (`button` / `tab` / `route` / `section`), cada una con `gate` = espejo literal de `@RequirePermissions` + `@GlobalRoles` del endpoint. Lo leen el sidebar (`filterSidebarItems`), el gate de página (`canAccessDashboardPath`: ruta exacta de capability → path de pantalla → prefijo más largo → fail-closed), botones y pages (`canCapability(user, screenId, capId)` puro; `useScreenAccess()` en cliente), y las superficies RBAC (picker y matriz agrupan por pantalla; "Pantalla completa" y cascadas `viewAny`↔verbos van en un solo `PUT /rbac/roles/:id/permissions` vía `setRolePermissionsAction`). Los roles del gate se expanden con la misma tabla de alias que `GlobalRolesGuard` (`screen-catalog/role-aliases.ts`; desde 2026-11-04 toma `GLOBAL_ROLE_ALIASES` del catálogo generado `src/lib/auth/generated/`, ver «Catálogo de autorización generado»). Reemplaza `NAV_ITEM_ACCESS`, `EXTRA_PATH_ACCESS`, `useCanManageUsers` y las listas `ALLOWED_PAGE_ROLES`. Tests de cierre: ids únicos, cada hoja del sidebar tiene pantalla, claves ⊆ `permissions.ts` y ⊆ seeds/migraciones del backend. Pantalla Usuarios cableada (toolbar, `/users/new`, `/users/bulk-upload`, ficha: MFA y familias sensibles). La card **Accesos** de la pestaña Roles (`access_app` / `access_panel` / `active`) usa `users.update_admin` (`admin`/`super-admin` + `users:update_admin`); directores de campo no la ven. Diseño: `docs/history/plans/2026-09-15-admin-screen-capability-catalog-design.md`.
@@ -99,19 +99,19 @@ El sistema incluye un mecanismo de permisos sensibles para sub-recursos de usuar
 
 ### Base de datos
 - `roles` — Roles del sistema con `role_category` (GLOBAL | CLUB)
-- `permissions` — Permisos con convencion `resource:action`
+- `permissions` - Permisos con convencion `resource:action`. Triggers `trg_permissions_grant_super_admin_insert` y `_update` (función `grant_permission_to_super_admin()`): cada permiso que se crea o se reactiva llega a `super-admin` en la misma sentencia
 - `role_permissions` — Tabla pivote roles-permisos
 - `users_roles` — Asignacion de roles globales a usuarios
 - `users_permissions` — Permisos directos a usuarios (excepcional)
 
 ## Requisitos funcionales
 
-1. Solo `super_admin` puede crear, actualizar y eliminar permisos
+1. El catálogo de permisos es de solo consulta por API; los permisos nuevos nacen en migraciones
 2. Solo `super_admin` puede asignar o remover permisos de roles
 3. Los roles `super_admin` y `admin` pueden ver la lista completa de permisos y roles
 4. El sistema debe distinguir entre roles globales (GLOBAL) y roles de club (CLUB)
 5. Los permisos deben seguir la convencion `resource:action` en minusculas
-6. La matriz interactiva debe permitir visualizar y modificar la relacion roles-permisos
+6. La pantalla de roles debe permitir visualizar, comparar y modificar la relacion roles-permisos, con revision antes de guardar
 7. El sincronizado de permisos (`PUT`) debe reemplazar todos los permisos de un rol atomicamente
 8. Los permisos sensibles (health, emergency_contacts, legal_representative, post_registration) deben coexistir con permisos legacy `users:*` durante la transicion
 9. El guard de autorizacion debe resolver self-service (owner) vs acceso administrativo (terceros con permiso)
@@ -369,7 +369,7 @@ Backend #617 y #618, admin #290, app #234, #236 y #238, mergeados en `developmen
   - **Refresco**: `refreshAuthorization` corre en `AppLifecycleState.resumed` (mínimo 30 s), al recuperar conectividad y al recibir el push `authorization`. `RealtimeInvalidationHandler` procesa ese push siempre, sin depender de `RealtimeFeatureFlags.realtimeInvalidationEnabled`; un push durante un refresh en vuelo se repite una vez al terminar.
   - **Paridad con el catálogo**: `test/core/authorization/generated_catalog_parity_test.dart` exige que cada literal de capability y de permiso de `lib/` exista en el catálogo generado.
 - **Criterio de salida: parcial**:
-  - Admin, cumplido: ningún gate por lista de roles en `src/components`; quedan listas de presentación o filtro (`camporee-scoring/camporee-judges-panel.tsx`, `COORDINATOR_ROLES` en `coordination/coordination-assignments-panel.tsx`, `isProtected` de super-admin en `rbac/roles-table.tsx`).
+  - Admin, cumplido: ningún gate por lista de roles en `src/components`; quedan listas de presentación o filtro (`camporee-scoring/camporee-judges-panel.tsx`, `COORDINATOR_ROLES` en `coordination/coordination-assignments-panel.tsx`, `isProtectedRole` de super-admin en `lib/rbac/copy-role-permissions.ts`, que usa `rbac/roles-workspace.tsx`).
   - App, cumplido con app PR #240 (2026-11-05): los cinco sitios que clasificaban a otros miembros por `clubRole` con literales (`club_member.dart`, `class_counselor_assignments_view.dart`, `enrollment_form_view.dart`, `members_remote_data_source.dart`, `role_assignment_view.dart`) usan `ClubRoleNames` y los helpers de `lib/core/auth/club_role_names.dart` (`normalizeClubRoleName`, `kClubRoleSpanishAliases`, `canonicalClubRoleName`, `clubRoleLookupCandidates`); el ratchet `test/core/authorization/club_role_literal_ratchet_test.dart` impide que vuelvan. Quedan 10 comprobaciones numéricas `== 403` en datasources de `lib/features` (las de login y `ACTING_FOR_FORBIDDEN` son intencionales); no estaban en el plan.
   - Paridad admin↔app sobre capabilities, solo transitiva: `authz-catalog.crossrepo.spec.ts` compara `capability-keys` contra admin y contra app por separado (job «Cross-repo Contract»; `SACDIA_ADMIN_CONTRACT_REF` y `SACDIA_APP_CONTRACT_REF` se movieron a los SHAs de la fase 7). `test/core/authorization/screen_catalog_test.dart` sigue comparando el catálogo de pantallas contra `test/fixtures/screen-catalog.snapshot.json`.
   - QA por rol con capturas: pendiente. Sin evidencia en este corte de que se haya ejecutado.
@@ -398,6 +398,53 @@ Backend #617 y #618, admin #290, app #234, #236 y #238, mergeados en `developmen
 ### CI del backend
 
 El job «Lint & Type Check» corre `prisma generate` antes de `pnpm run lint`: sin cliente generado, las reglas type-aware veían `any` y el `--fix` borraba aserciones que el build necesitaba. El mismo job corre `pnpm authz:check`.
+
+## Roles y permisos V2 (2026-12-18)
+
+En `development`: sacdia-backend #756 (`src/rbac`, migración `20261218100000_super_admin_all_permissions`) y sacdia-admin #369 (`/dashboard/configuration/roles`). La app móvil no cambia: no llama `/admin/rbac`. Mockup aprobado: `mockups/panel-redesign/roles-permisos/v2-rol-a-la-vista.html`.
+
+### Pantalla
+
+Una sola pantalla con tres pestañas (cada una pide su propio permiso; sin ninguno, la página responde sin acceso):
+
+- **Roles** (`roles:read`): lista agrupada en «Roles globales» y «Cargos de club», con el número de personas (`users_count`) y los cambios sin guardar. El detalle de un rol tiene tres paneles: **Permisos** (agrupados por área; «Comparar con otro rol» con «Todo» o «Solo diferencias» y «Dar a X los N de Y»), **Personas** (`GET roles/:id/holders`, con búsqueda; por cada persona sus asignaciones globales o de club, con el estado `active` o `pending`) y **Cambios** (`GET roles/:id/history`; con `audit:read` suma el enlace a la Bitácora filtrada por ese rol).
+- **Permisos sueltos** (solo con `rbac.manage` y `permissions:read`): los permisos directos de todas las personas (`GET user-permissions`), con buscador; dar (persona y permiso) y quitar usan `POST`/`DELETE users/:userId/permissions`. Sin motivo ni vencimiento: no existe esa columna.
+- **Catálogo** (`permissions:read`): solo lectura, con nombre en español, la clave técnica como texto secundario y «Quién lo tiene». Si el actor no tiene `permissions:read`, el catálogo se arma con los permisos que traen los roles.
+
+### Qué ve y qué hace cada actor
+
+La escritura sale de la capability `rbac.manage` de `GET /auth/me` más `permissions:assign` (solo `super-admin`); la lectura, de `roles:read` y `permissions:read`. Nada se decide por nombre de rol, salvo reconocer a `super-admin` por el `role_name` del dato del rol, no del usuario.
+
+| Actor | Roles | Permisos sueltos | Catálogo |
+| --- | --- | --- | --- |
+| `super-admin` | Lee y edita en el lugar; crea, copia y desactiva roles; no edita ni desactiva `super-admin` | Lee, da y quita | Lee |
+| `admin`, `assistant-admin` | Solo lectura (sin barra de guardado ni botones de escritura; un aviso lo dice) | No ve la pestaña | Lee |
+| Resto | Sin acceso | Sin acceso | Sin acceso |
+
+### Editar un rol
+
+- Se edita en el lugar: al marcar o quitar permisos aparece la barra «N cambios sin guardar» con «Revisar y guardar». La revisión muestra qué gana el rol, qué pierde, a cuántas personas toca (y si llega a la app o solo al panel) y los riesgos; recién entonces se manda un solo `PUT roles/:id/permissions`. Un id que ya no exista responde 404 `RBAC_PERMISSIONS_NOT_FOUND` y no cambia nada.
+- «Nuevo rol» es un modal; puede partir de los permisos de otro rol. El nombre que se escribe es la clave técnica (`role_name`, minúsculas y guiones, inmutable): no hay columna de nombre visible, así que el panel muestra la traducción de los roles conocidos y, para uno nuevo, la clave con mayúscula inicial («qa-roles-prueba» se ve «Qa Roles Prueba»). «Desactivar…» pide confirmación y muestra el conteo cuando el rol tiene personas (409 `RBAC_ROLE_HAS_ASSIGNMENTS`). Desactivar sigue siendo de un solo sentido: no hay reactivación.
+- Los permisos sueltos se siguen dando sin motivo ni vencimiento, por decisión de producto.
+
+### `super-admin` protegido y completo (D1)
+
+- `POST roles/:id/permissions`, `PUT roles/:id/permissions` y `DELETE roles/:id/permissions/:permissionId` sobre el rol `super-admin` responden 403 `RBAC_ROLE_PROTECTED` antes de escribir (el mismo código que ya daban `PATCH` y `DELETE` del rol). En el panel aparece «Protegido», sin Editar ni Desactivar, y sin «Le faltan» ni botón para completarlo.
+- `super-admin` tiene todo permiso activo. La migración `20261218100000_super_admin_all_permissions` rellena las filas que faltaban (eran 6, de camporee) con `INSERT ... ON CONFLICT (role_id, permission_id) DO UPDATE SET active = true` y deja la función `grant_permission_to_super_admin()` con dos triggers sobre `permissions`: `trg_permissions_grant_super_admin_insert` (`AFTER INSERT`) y `trg_permissions_grant_super_admin_update` (`AFTER UPDATE OF active`, solo cuando pasa a `true`). Así cada permiso nuevo llega a `super-admin` en la misma migración que lo crea. Si no existe el rol, no hace nada.
+- Como la API ya no permite editar ese rol, la migración y su trigger son la única vía por la que cambian sus permisos.
+
+### Catálogo de solo consulta (D2)
+
+`POST`, `PATCH` y `DELETE /admin/rbac/permissions[/:id]` se retiraron (rutas, DTO, métodos de servicio y pruebas). Un permiso nuevo se crea en una migración, con su fila en `permissions.seed.sql`, y el trigger lo da a `super-admin`; los demás roles lo reciben por su propia migración o seed.
+
+### Auditoría de roles
+
+- `createRole`, `updateRole` (descripción) y `deactivateRole` escriben eventos con `entity_type` `roles`, `entity_id` = el rol y el actor del request: `CREATED` (con `permission_ids` iniciales), `UPDATED` (`description` antes/después) y `DELETED`. Los cambios de permisos siguen saliendo como `role_permissions` (`added`/`removed`). La Bitácora clasifica ambos en la categoría `permissions`.
+- `GET roles/:id/history` normaliza las dos formas de `changes` y resuelve el nombre de cada permiso aunque esté inactivo; `audit_logs` sigue siendo solo de agregar.
+
+### Sin cambio, por decisión
+
+Permisos sueltos sin motivo ni vencimiento; desactivar un rol sigue sin poder revertirse; no hay guardia del último `super-admin` (queda fuera de alcance).
 
 ## Context Switching y permisos por seccion activa
 
