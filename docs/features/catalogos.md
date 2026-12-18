@@ -45,14 +45,14 @@ Los anos eclesiasticos son un catalogo particularmente critico: definen los peri
   - Diseases: CRUD (4 endpoints)
   - Medicines: CRUD (4 endpoints, SIN documentacion API)
   - Ecclesiastical years: CRUD (4 endpoints)
+- **Resumen**: `GET /api/v1/admin/catalogs/summary` (`catalogs:read`) devuelve `data.items: [{ catalog, active, inactive }]`, un elemento por catálogo del panel (24 slugs). Alimenta los conteos del riel.
 - **20 endpoints de geografia**:
   - Countries: CRUD (4 endpoints)
   - Unions: CRUD (4 endpoints)
   - Local fields: CRUD (4 endpoints)
   - Districts: CRUD (4 endpoints)
   - Churches: CRUD (4 endpoints)
-- **1 endpoint read-only admin**:
-  - `GET /api/v1/admin/club-ideals` — Listar ideales de club
+- **Ideales y tipos de club**: listar, crear y editar; crear y desactivar quedan solo para `super-admin`.
 
 ### Admin Panel
 - **Páginas de catálogo** bajo `/dashboard/catalogs/*`.
@@ -60,10 +60,39 @@ Los anos eclesiasticos son un catalogo particularmente critico: definen los peri
 - `catalogs:read` no abre esas pantallas: es un permiso de referencia compartido por roles de campo y de club (dropdowns y catálogos públicos).
 - El sidebar y la paleta de comandos ocultan los editores si el usuario no tiene esos roles. Una URL directa no llama al API admin: el layout muestra un estado de sin permiso.
 - Excepción: `/dashboard/catalogs/certifications` no usa GlobalRoles de admin; se filtra por `certifications:configure` / `certifications:publish` y `director-lf` sí puede administrarlo.
-- Geografia CRUD: countries, unions, local-fields, districts, churches
-- Referencia CRUD: allergies, diseases, relationship-types, ecclesiastical-years
+- Geografia CRUD: divisions, countries y «Uniones a iglesias» (uniones, campos locales, distritos e iglesias en una sola pantalla)
+- Referencia CRUD: allergies, diseases, medicines, relationship-types, ecclesiastical-years, club-types, club-ideals, activity-types
 - Phase E: classes, class-modules, class-sections, finance-categories, inventory-categories
-- Honor categories y honors: CRUD admin
+- Honor categories, honors y master-honors: CRUD admin; camporee-event-types
+
+### Catálogos V2 (sacdia-backend #759, sacdia-admin #371)
+
+**Navegación.** Riel lateral agrupado (Territorio, Clubes, Especialidades, Salud, Operación) con el conteo de filas activas por catálogo, tomado de `GET /admin/catalogs/summary`; si el resumen falla, el riel se muestra sin números. `/dashboard/catalogs` no tiene contenido propio: redirige a `/dashboard/catalogs/territory` si el usuario puede abrirlo, o al primer catálogo visible.
+
+**Uniones a iglesias** (`/dashboard/catalogs/territory`). Columnas por nivel (uniones, campos locales, distritos, iglesias): cuatro cuando hay ancho, dos (el nivel elegido y sus hijos) en pantallas medianas. La selección vive en la URL: `?u=&lf=&d=&c=`. La fila elegida muestra una barra con Editar y, para `super-admin`, Desactivar… / Reactivar. Cada columna tiene `+` para crear con el padre ya puesto; los inactivos van al pie de su columna. En teléfono se muestra un nivel por pantalla, con regreso. Las rutas viejas `unions`, `local-fields`, `districts` y `churches` redirigen a esta pantalla y convierten `unionId`, `localFieldId` y `districtId` en la selección.
+
+**Los demás catálogos.** Pestañas Activos / Inactivos con su número, búsqueda, tabla (lista de dos líneas en teléfono) y menú de fila: Editar, Ver hijos cuando el catálogo tiene uno (clases → módulos → secciones, categorías → especialidades, países y divisiones → territorio) y, para `super-admin`, Desactivar… / Reactivar. Si la fila está en uso, el diálogo de desactivar queda bloqueado y muestra cuántos dependientes activos tiene. Reactivar se hace desde Inactivos. Los formularios ya no tienen casilla «Activo»: el estado solo cambia desde el menú. Las traducciones se editan en una rejilla (en, pt-BR y fr a la vez, una fila por idioma). Países, uniones, campos locales, distritos, tipos de club e ideales de club no tenían traducciones en el panel y ahora las tienen.
+
+**Quién hace qué.**
+
+| Acción | admin / assistant-admin | super-admin |
+|---|---|---|
+| Ver y buscar | Sí | Sí |
+| Crear y editar | Sí | Sí |
+| Desactivar y reactivar | No | Sí |
+| Crear tipos de club, ideales de club y años eclesiásticos | No | Sí |
+
+**Reglas del servidor.**
+- Cambiar `active` por `PATCH` exige el permiso de `DELETE` del recurso (p. ej. `catalogs:delete`, `unions:delete`, `honors:delete`); en tipos de club, ideales de club y años eclesiásticos además el rol `super-admin`. Sin él, 403 `ADMIN_CATALOG_STATUS_FORBIDDEN`. Enviar el mismo valor que ya está guardado (el formulario de edición lo hace) se ignora sin error.
+- Desactivar por `PATCH { active: false }` ejecuta la misma guarda de uso que `DELETE`. Con dependientes activos responde 409 con el código propio del recurso y `data: { id, count }`.
+- Reactivar un hijo de territorio bajo un padre inactivo responde 409 `ADMIN_CATALOG_PARENT_INACTIVE` (`data: { id, parent, parentId }`, con `parent` = `unions` | `local_fields` | `districts`).
+- Una iglesia con clubes activos no se desactiva: 409 `ADMIN_CHURCH_HAS_ACTIVE_CLUBS`.
+- Un tipo de evento de camporee en uso responde 409 `ADMIN_CAMPOREE_EVENT_TYPE_IN_USE` (antes `ADMIN_CAMPOREE_EVENT_TYPE_NOT_FOUND`).
+- `POST /admin/districts` exige `local_fields:create` (antes `local_fields:update`).
+- Los listados admin de uniones y de años eclesiásticos incluyen inactivos (con `active`); los listados públicos no cambian. Las listas de territorio traen conteos de hijos activos (`active_local_fields_count`, `active_districts_count`, `active_churches_count`, `active_clubs_count`).
+- Crear, editar y desactivar medicamentos invalida su caché pública (antes no lo hacía).
+
+**Fuera de la regla.** Certificaciones conserva su editor propio (`certifications:configure` / `certifications:publish`) y queda fuera de la regla de `PATCH` (sí cuenta en el resumen); el editor completo de especialidades y maestrías (formularios con material y recursos) también se conserva, sin casilla «Activo».
 
 ### App Movil
 - Consume catalogos compartidos via `CatalogsRemoteDataSourceImpl`:
@@ -89,14 +118,14 @@ El año se cierra solo a las 00:00 del día siguiente a su `end_date` en `Americ
 ## Requisitos funcionales
 
 1. Los catalogos de lectura siguen disponibles sin JWT para formularios de registro. Un JWT territorial recorta solo la geografía al país del actor (a su división para `director-dia` / `assistant-dia`); no abre CRUD admin.
-2. La administracion CRUD de catalogos debe estar restringida a super_admin y admin
+2. La administracion CRUD de catalogos debe estar restringida a super_admin y admin; solo super_admin desactiva y reactiva filas
 3. El panel admin no debe ofrecer entradas de UI (sidebar, paleta, URL que dispara el API) a editores de catalogo si el actor no tiene esos roles globales
-4. La jerarquia geografica debe mantener integridad referencial (no eliminar un pais con uniones activas)
-5. Las operaciones de eliminacion deben ser soft delete (campo `active = false`)
+4. La jerarquia geografica debe mantener integridad referencial (no eliminar un pais con uniones activas, ni una iglesia con clubes activos, ni reactivar un hijo bajo un padre inactivo)
+5. Las operaciones de eliminacion deben ser soft delete (campo `active = false`), por `DELETE` o por `PATCH { active }` con la misma guarda
 6. Los anos eclesiasticos deben tener fechas de inicio y fin (inicio el dia 1 de un mes, fin el ultimo dia de un mes, 12 meses, sin huecos con el vecino), y el sistema debe poder resolver el ano actual
 7. Los catalogos de salud (alergias, enfermedades, medicamentos) deben estar disponibles tanto en lectura publica como en CRUD admin
-8. Los tipos de club deben ser inmutables desde el admin (read-only)
-9. Los ideales de club deben ser consultables pero no modificables desde el admin
+8. Los tipos de club los crea y desactiva solo super_admin; admin los edita
+9. Los ideales de club los crea y desactiva solo super_admin; admin los edita
 
 ## Decisiones de diseno
 
@@ -104,7 +133,7 @@ El año se cierra solo a las 00:00 del día siguiente a su `end_date` en `Americ
 - **Soft delete estandar**: Todos los catalogos admin usan soft delete para preservar integridad referencial
 - **Jerarquia con filtros cascada**: Los endpoints de geografia soportan filtros por parent (ej: uniones por pais, campos por union)
 - **Ano eclesiastico como eje temporal**: Todas las operaciones anuales (enrollments, roles de club, progreso) referencian el ano eclesiastico, no el ano calendario
-- **CatalogCrudPage en admin**: Patron generico reutilizable para todas las paginas CRUD de catalogos
+- **CatalogCrudPage en admin**: Patron generico reutilizable para las paginas CRUD de catalogos (pestañas Activos/Inactivos, menu de fila, dialogos de estado); territorio tiene su propia pantalla de columnas
 - **Gating de UI alineado a GlobalRoles**: `catalogs:read` no autoriza el editor admin; el frontend combina permiso + rol `admin`/`super-admin` para nav y layout
 
 ## Gaps y pendientes

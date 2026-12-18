@@ -1264,7 +1264,7 @@ Conteo de decoradores HTTP por tag de Swagger (`@ApiTags` de cada clase controll
 | Admin - Honors Requirements | 7 |
 | admin-notifications | 15 |
 | Admin - Phase E Catalogs (i18n) | 36 |
-| admin-reference | 38 |
+| admin-reference | 39 |
 | admin-users | 10 |
 | analytics | 8 |
 | Annual Evidence Folders | 14 |
@@ -1433,7 +1433,7 @@ Scope de acting-for (backend #696): `GET /achievements/me`, `/achievements/categ
 | GET | `/api/v1/admin/camporee-event-types` | JWT | Global: admin, super-admin; Permisos: camporee_event_types:read | List camporee event types | AdminCamporeeEventTypesService.listCamporeeEventTypes() | `src/admin/admin-camporee-event-types.controller.ts` |
 | POST | `/api/v1/admin/camporee-event-types` | JWT | Global: admin, super-admin; Permisos: camporee_event_types:create | Create camporee event type | AdminCamporeeEventTypesService.createCamporeeEventType() | `src/admin/admin-camporee-event-types.controller.ts` |
 | PATCH | `/api/v1/admin/camporee-event-types/:eventTypeId` | JWT | Global: admin, super-admin; Permisos: camporee_event_types:update | Update camporee event type | AdminCamporeeEventTypesService.updateCamporeeEventType() | `src/admin/admin-camporee-event-types.controller.ts` |
-| DELETE | `/api/v1/admin/camporee-event-types/:eventTypeId` | JWT | Global: admin, super-admin; Permisos: camporee_event_types:delete | Soft delete camporee event type | AdminCamporeeEventTypesService.deleteCamporeeEventType() | `src/admin/admin-camporee-event-types.controller.ts` |
+| DELETE | `/api/v1/admin/camporee-event-types/:eventTypeId` | JWT | Global: admin, super-admin; Permisos: camporee_event_types:delete | Soft delete camporee event type. Si está en uso, 409 `ADMIN_CAMPOREE_EVENT_TYPE_IN_USE` | AdminCamporeeEventTypesService.deleteCamporeeEventType() | `src/admin/admin-camporee-event-types.controller.ts` |
 
 ### admin
 
@@ -1515,19 +1515,19 @@ Desde la fase 5 de la remediación RBAC (backend PR #615, 2026-11-04) los parám
 | POST | `/api/v1/admin/countries` | JWT | Global: admin, super-admin; Permisos: countries:create | Create country | AdminGeographyService.createCountry() | `src/admin/admin-geography.controller.ts` |
 | PATCH | `/api/v1/admin/countries/:countryId` | JWT | Global: admin, super-admin; Permisos: countries:update | Update country | AdminGeographyService.updateCountry() | `src/admin/admin-geography.controller.ts` |
 | DELETE | `/api/v1/admin/countries/:countryId` | JWT | Global: admin, super-admin; Permisos: countries:delete | Soft delete country | AdminGeographyService.deleteCountry() | `src/admin/admin-geography.controller.ts` |
-| GET | `/api/v1/admin/unions` | JWT | Global: admin, super-admin; Permisos: unions:read | List unions for admin management | AdminGeographyService.listUnions() | `src/admin/admin-geography.controller.ts` |
+| GET | `/api/v1/admin/unions` | JWT | Global: admin, super-admin; Permisos: unions:read | List unions for admin management. Incluye inactivas (`active`) y `active_local_fields_count` | AdminGeographyService.listUnions() | `src/admin/admin-geography.controller.ts` |
 | POST | `/api/v1/admin/unions` | JWT | Global: admin, super-admin; Permisos: unions:create | Create union | AdminGeographyService.createUnion() | `src/admin/admin-geography.controller.ts` |
 | PATCH | `/api/v1/admin/unions/:id` | JWT | Global: admin, super-admin; Permisos: unions:update | Update union | AdminGeographyService.updateUnion() | `src/admin/admin-geography.controller.ts` |
 | DELETE | `/api/v1/admin/unions/:id` | JWT | Global: admin, super-admin; Permisos: unions:delete | Soft delete union | AdminGeographyService.deleteUnion() | `src/admin/admin-geography.controller.ts` |
-| GET | `/api/v1/admin/local-fields` | JWT | Global: admin, super-admin; Permisos: local_fields:read | List local fields for admin management | AdminGeographyService.listLocalFields() | `src/admin/admin-geography.controller.ts` |
+| GET | `/api/v1/admin/local-fields` | JWT | Global: admin, super-admin; Permisos: local_fields:read | List local fields for admin management. Incluye `active_districts_count` y `active_clubs_count` | AdminGeographyService.listLocalFields() | `src/admin/admin-geography.controller.ts` |
 | POST | `/api/v1/admin/local-fields` | JWT | Global: admin, super-admin; Permisos: local_fields:create | Create local field | AdminGeographyService.createLocalField() | `src/admin/admin-geography.controller.ts` |
 | PATCH | `/api/v1/admin/local-fields/:id` | JWT | Global: admin, super-admin; Permisos: local_fields:update | Update local field | AdminGeographyService.updateLocalField() | `src/admin/admin-geography.controller.ts` |
 | DELETE | `/api/v1/admin/local-fields/:id` | JWT | Global: admin, super-admin; Permisos: local_fields:delete | Soft delete local field | AdminGeographyService.deleteLocalField() | `src/admin/admin-geography.controller.ts` |
-| GET | `/api/v1/admin/districts` | JWT | Global: admin, super-admin; Permisos: local_fields:read | List districts for admin management | AdminGeographyService.listDistricts() | `src/admin/admin-geography.controller.ts` |
-| POST | `/api/v1/admin/districts` | JWT | Global: admin, super-admin; Permisos: local_fields:update | Create district | AdminGeographyService.createDistrict() | `src/admin/admin-geography.controller.ts` |
+| GET | `/api/v1/admin/districts` | JWT | Global: admin, super-admin; Permisos: local_fields:read | List districts for admin management. Incluye `active_churches_count` y `active_clubs_count` | AdminGeographyService.listDistricts() | `src/admin/admin-geography.controller.ts` |
+| POST | `/api/v1/admin/districts` | JWT | Global: admin, super-admin; Permisos: local_fields:create | Create district | AdminGeographyService.createDistrict() | `src/admin/admin-geography.controller.ts` |
 | PATCH | `/api/v1/admin/districts/:districtId` | JWT | Global: admin, super-admin; Permisos: local_fields:update | Update district | AdminGeographyService.updateDistrict() | `src/admin/admin-geography.controller.ts` |
 | DELETE | `/api/v1/admin/districts/:districtId` | JWT | Global: admin, super-admin; Permisos: local_fields:delete | Soft delete district | AdminGeographyService.deleteDistrict() | `src/admin/admin-geography.controller.ts` |
-| GET | `/api/v1/admin/churches` | JWT | Global: admin, super-admin; Permisos: churches:read | List churches for admin management | AdminGeographyService.listChurches() | `src/admin/admin-geography.controller.ts` |
+| GET | `/api/v1/admin/churches` | JWT | Global: admin, super-admin; Permisos: churches:read | List churches for admin management. Incluye `active_clubs_count` | AdminGeographyService.listChurches() | `src/admin/admin-geography.controller.ts` |
 | POST | `/api/v1/admin/churches` | JWT | Global: admin, super-admin; Permisos: churches:create | Create church | AdminGeographyService.createChurch() | `src/admin/admin-geography.controller.ts` |
 | PATCH | `/api/v1/admin/churches/:churchId` | JWT | Global: admin, super-admin; Permisos: churches:update | Update church | AdminGeographyService.updateChurch() | `src/admin/admin-geography.controller.ts` |
 | DELETE | `/api/v1/admin/churches/:churchId` | JWT | Global: admin, super-admin; Permisos: churches:delete | Soft delete church | AdminGeographyService.deleteChurch() | `src/admin/admin-geography.controller.ts` |
@@ -1620,8 +1620,11 @@ Errores: 404 `HONOR_INSTRUCTOR_PROPOSAL_NOT_FOUND`; 409 `HONOR_INSTRUCTOR_PROPOS
 
 ### admin-reference
 
+> **Estado por `PATCH` (Catálogos V2, backend #759).** En los `PATCH` de catálogos admin (todos los de geografía, admin-reference, Phase E, honores y tipos de evento de camporee; no certificaciones), enviar `active` con un valor distinto del guardado exige el permiso del `DELETE` del recurso (`catalogs:delete`, `countries:delete`, `unions:delete`, `local_fields:delete`, `churches:delete`, `honors:delete`, `honor_categories:delete`, `ecclesiastical_years:delete`, `camporee_event_types:delete`); en tipos de club, ideales de club y años eclesiásticos además el rol `super-admin`. Sin él, 403 `ADMIN_CATALOG_STATUS_FORBIDDEN`. El mismo valor que ya está guardado se ignora sin error. `active: false` ejecuta la misma guarda de uso que el `DELETE` (409 con el código del recurso y `data: { id, count }`, donde `count` son los dependientes activos); `active: true` sobre un hijo de territorio con padre inactivo responde 409 `ADMIN_CATALOG_PARENT_INACTIVE` (`data: { id, parent, parentId }`). Desactivar una iglesia con clubes activos responde 409 `ADMIN_CHURCH_HAS_ACTIVE_CLUBS`; un tipo de evento de camporee en uso, 409 `ADMIN_CAMPOREE_EVENT_TYPE_IN_USE`.
+
 | Method | Path | Auth | Roles/Permisos | Uso | Uso backend | Source |
 | --- | --- | --- | --- | --- | --- | --- |
+| GET | `/api/v1/admin/catalogs/summary` | JWT | Global: admin, super-admin; Permisos: catalogs:read | Conteo de filas activas e inactivas de cada catálogo del panel. Respuesta `data: { items: [{ catalog, active, inactive }] }`, un elemento por slug (divisions, countries, unions, local-fields, districts, churches, club-types, club-ideals, classes, class-modules, class-sections, certifications, ecclesiastical-years, activity-types, honor-categories, honors, master-honors, allergies, diseases, medicines, relationship-types, finance-categories, inventory-categories, camporee-event-types); `certifications` cuenta `certifications.active` | AdminReferenceService.getCatalogsSummary() | `src/admin/admin-reference.controller.ts` |
 | POST | `/api/v1/admin/catalogs/cache/invalidate` | JWT | Global: admin, super-admin; Permisos: catalogs:update | Invalidate all catalog caches (SCAN `cache:catalogs:*` + epoch bump de honores) | CatalogCacheService.invalidateAll() | `src/admin/admin-reference.controller.ts` |
 | GET | `/api/v1/admin/activity-types` | JWT | Global: admin, super-admin; Permisos: catalogs:read | List activity types for admin management | AdminReferenceService.listActivityTypes() | `src/admin/admin-reference.controller.ts` |
 | POST | `/api/v1/admin/activity-types` | JWT | Global: admin, super-admin; Permisos: catalogs:create | Create activity type | AdminReferenceService.createActivityType() | `src/admin/admin-reference.controller.ts` |
@@ -1656,7 +1659,7 @@ Errores: 404 `HONOR_INSTRUCTOR_PROPOSAL_NOT_FOUND`; 409 `HONOR_INSTRUCTOR_PROPOS
 | POST | `/api/v1/admin/medicines` | JWT | Global: admin, super-admin; Permisos: catalogs:create | Create medicine | AdminReferenceService.createMedicine() | `src/admin/admin-reference.controller.ts` |
 | PATCH | `/api/v1/admin/medicines/:medicineId` | JWT | Global: admin, super-admin; Permisos: catalogs:update | Update medicine | AdminReferenceService.updateMedicine() | `src/admin/admin-reference.controller.ts` |
 | DELETE | `/api/v1/admin/medicines/:medicineId` | JWT | Global: admin, super-admin; Permisos: catalogs:delete | Soft delete medicine | AdminReferenceService.deleteMedicine() | `src/admin/admin-reference.controller.ts` |
-| GET | `/api/v1/admin/ecclesiastical-years` | JWT | Global: admin, super-admin; Permisos: ecclesiastical_years:read | List ecclesiastical years for admin management | AdminReferenceService.listEcclesiasticalYears() | `src/admin/admin-reference.controller.ts` |
+| GET | `/api/v1/admin/ecclesiastical-years` | JWT | Global: admin, super-admin; Permisos: ecclesiastical_years:read | List ecclesiastical years for admin management. Incluye inactivos (`active`) | AdminReferenceService.listEcclesiasticalYears() | `src/admin/admin-reference.controller.ts` |
 | POST | `/api/v1/admin/ecclesiastical-years` | JWT | Global: super-admin; Permisos: ecclesiastical_years:create | Create ecclesiastical year. Mismas validaciones de forma y de hueco que el `PATCH`; si el año anterior tiene un cierre completado sin año siguiente y el nuevo cubre hoy, lo activa (`activateIfClosingWaits`) | AdminReferenceService.createEcclesiasticalYear() | `src/admin/admin-reference.controller.ts` |
 | PATCH | `/api/v1/admin/ecclesiastical-years/:yearId` | JWT | Global: admin, super-admin; Permisos: ecclesiastical_years:update | Update ecclesiastical year. Valida la forma del año (inicio día 1, fin último día de un mes, 12 meses: `ADMIN_ECCLESIASTICAL_YEAR_MONTH_BOUNDS`, `ADMIN_ECCLESIASTICAL_YEAR_LENGTH`), que no deje hueco con el vecino (`ADMIN_ECCLESIASTICAL_YEAR_GAP`) y, si su cierre está `running` o `completed`, rechaza cambiar las fechas (409 `ADMIN_ECCLESIASTICAL_YEAR_CLOSED_LOCKED`) | AdminReferenceService.updateEcclesiasticalYear() | `src/admin/admin-reference.controller.ts` |
 | DELETE | `/api/v1/admin/ecclesiastical-years/:yearId` | JWT | Global: super-admin; Permisos: ecclesiastical_years:delete | Soft delete ecclesiastical year | AdminReferenceService.deleteEcclesiasticalYear() | `src/admin/admin-reference.controller.ts` |
