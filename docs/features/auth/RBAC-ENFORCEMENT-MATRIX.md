@@ -198,6 +198,7 @@ Notas:
 - Sunset del OR: `USERS_LEGACY_OR_SUNSET_DATE = 2027-03-31` en `sensitive-user-subresource-policy.ts`. Hasta esa fecha el fallback sigue canonico; no se apaga el OR en runtime. Despues, terceros necesitan el permiso fino de familia. El self-service del owner no cambia.
 - `registration:complete` es un permiso global dedicado asignado a roles de campo (super_admin, admin, assistant-lf, director-lf y equivalentes union/dia por herencia). El owner siempre puede completar su propio registro sin este permiso.
 - Baseline health activo verificado: `allergies` + `diseases` + `medicines`.
+- Catálogos admin (Catálogos V2, sacdia-backend #759): cambiar `active` por `PATCH` exige el permiso `*:delete` del recurso (más `super-admin` en tipos de club, ideales de club y años eclesiásticos), resuelto desde el snapshot de autorización que deja `PermissionsGuard` (`catalog-status.policy.ts`; sin snapshot, falla cerrado). `POST /admin/districts` exige `local_fields:create`. Detalle en `docs/features/catalogos.md`.
 - `medicines` se limita a catalogo + relacion sensible `user -> medicines`; no existe vinculo runtime `medicine <-> disease` en esta fase.
 - Excepcion minima vigente: `post_registration` de terceros mantiene lectura administrativa minima y completion con `registration:complete`, sin feedback sensible detallado.
 - Exclusiones fuera de scope del change: perfil base, foto de perfil y derivados de edad/representante legal siguen en metadata legacy `users:*`.
