@@ -313,6 +313,8 @@ Nuevo módulo NestJS en `src/rbac/` registrado en `app.module.ts`:
 - Sync permisos a rol: `PUT /admin/rbac/roles/:id/permissions`
 - Remover permiso: `DELETE /admin/rbac/roles/:id/permissions/:pid`
 
+> Nota 2026-12-18 (Roles y permisos V2, sacdia-backend #756 y sacdia-admin #369): lo de arriba es el diseño de febrero. Hoy el catálogo es de solo consulta (`POST`/`PATCH`/`DELETE /admin/rbac/permissions` y sus DTO se retiraron), el rol `super-admin` no se edita por la API (403 `RBAC_ROLE_PROTECTED`) y la pantalla es una sola, `/dashboard/configuration/roles`. Ver `docs/features/rbac.md`, «Roles y permisos V2».
+
 #### Pantallas Admin Panel (Frontend)
 
 | Ruta | Descripción |

@@ -1313,9 +1313,9 @@ No ofrezcas una pantalla admin solo porque el usuario tiene un permiso amplio. S
 
 `catalogs:read` es permiso de referencia (dropdowns / catálogos públicos), no autorización del editor `/dashboard/catalogs/*`.
 
-En `/dashboard/rbac` (roles, matriz, selector de permisos) el panel debe mostrar la etiqueta localizada del permiso, no solo `permission_name` ni `description` de la DB. La clave técnica se mantiene visible como apoyo.
+En `/dashboard/configuration/roles` (roles, comparación, catálogo) el panel debe mostrar la etiqueta localizada del permiso, no solo `permission_name` ni `description` de la DB. La clave técnica se mantiene visible como apoyo.
 
-Copiar permisos entre roles (solo super-admin) reutiliza `PUT /api/v1/admin/rbac/roles/:id/permissions`: lee los `permission_id` activos del origen y sincroniza el destino. No hay endpoint de copia dedicado. `super-admin` queda fuera como origen y como destino.
+Copiar permisos entre roles (solo super-admin) reutiliza `PUT /api/v1/admin/rbac/roles/:id/permissions`: lee los `permission_id` activos del origen y sincroniza el destino. No hay endpoint de copia dedicado. `super-admin` queda fuera como origen y como destino; el `PUT` sobre `super-admin` responde 403 `RBAC_ROLE_PROTECTED` y un id inexistente o inactivo, 404 `RBAC_PERMISSIONS_NOT_FOUND` sin cambiar nada (sacdia-backend #756). El catálogo de permisos es de solo consulta.
 
 ### 1. Cache y Revalidación
 

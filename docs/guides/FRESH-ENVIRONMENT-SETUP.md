@@ -293,7 +293,7 @@ Hallazgos verificados en código. Ordenados por impacto en el onboarding de un a
 14. `role_slot_limits` (solo SQL).
 15. `honor_requirements` (solo seed TS que lee `docs/working/`).
 16. `scoring_categories` de unión y campo: los componentes `union-scoring-categories-tab.tsx` y `local-field-scoring-categories-tab.tsx` existen pero no están montados en ninguna página.
-17. `/dashboard/rbac/user-permissions` existe pero no tiene entrada en el sidebar ni enlace entrante.
+17. ~~`/dashboard/rbac/user-permissions` existe pero no tiene entrada en el sidebar ni enlace entrante.~~ Resuelto: desde Roles y permisos V2 (sacdia-admin #369) los permisos sueltos son la pestaña «Permisos sueltos» de `/dashboard/configuration/roles` y la ruta vieja solo redirige.
 18. `investiture_config` (legacy) sin editor y sus rutas responden 410; correcto, pero `permissions.seed.sql` sigue sembrando `investiture_config:*`.
 19. ~~Roles referenciados por nombre que **no existen** (`sub-director`, `directora`, `subdirector`, `secretario`, `tesorero`).~~ Corregido: los informes ya no los usan y Miembro del mes usa `director` y `deputy-director` (sacdia-backend #738).
 
