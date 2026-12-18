@@ -143,7 +143,7 @@ Si se satura: plan Team ($26/mes, 50K errores) — decidir cuando ocurra.
 
 | Alerta | Primera acción | Segunda acción |
 |--------|----------------|----------------|
-| Cron job falló | revisar `cron_run_log` en `/dashboard/system/jobs` | retry manual si es transient; escalar si persiste |
+| Cron job falló | revisar `cron_run_log` en `/dashboard/system/jobs` | retry manual (solo `super-admin`) si es transient; escalar si persiste. Pantalla: ver `docs/features/cron-automation.md` |
 | Backend 5xx spike | health endpoint `/api/v1/health` | Render logs + DB status |
 | Admin client error spike | Sentry issue → tabla afectada | Vercel deploy history (¿regresión reciente?) |
 | Flutter crash nuevo | Sentry issue → stack trace | reproducir local; si release-specific, rollback TestFlight |

@@ -2,7 +2,7 @@
 
 **Estado**: IMPLEMENTADO
 
-<!-- Actualizado 2026-12-14: totales recontados contra el código (24 jobs). Job 24 `ecclesiastical-year-close` (cierre automático del año, sacdia-backend #733); jobs 5 y 6 pasan a la zona eclesiástica. VERIFICADO contra código 2026-10-21 (rama feat/admin-run-cron-now de sacdia-backend): los 23 @Cron de src/ están listados en `src/admin/cron-jobs/cron-job.registry.ts` y en el inventario de abajo. ScheduleModule registrado en app.module.ts. El job 11 (year-cut) ya no activa CRA designated ni crea member active; ledger/SQL anual no declarado aplicado a Neon. La mayoría opera en UTC; monthly report reminders opera en America/Mexico_City por ser comunicación de calendario local; cron-alert-check y fcm-tokens-stale-cleanup no declaran zona horaria. -->
+<!-- Actualizado 2026-12-17: Sistema V2 (sacdia-backend #755, sacdia-admin #368): `fcm-tokens-stale-cleanup` ya registra su corrida; 22 de los 24 jobs persisten en `cron_run_log`; lectura de `GET /admin/cron-jobs` abierta a admin; `next_run_at`; 6 colas en `jobs-overview`. Actualizado 2026-12-14: totales recontados contra el código (24 jobs). Job 24 `ecclesiastical-year-close` (cierre automático del año, sacdia-backend #733); jobs 5 y 6 pasan a la zona eclesiástica. VERIFICADO contra código 2026-10-21 (rama feat/admin-run-cron-now de sacdia-backend): los 23 @Cron de src/ están listados en `src/admin/cron-jobs/cron-job.registry.ts` y en el inventario de abajo. ScheduleModule registrado en app.module.ts. El job 11 (year-cut) ya no activa CRA designated ni crea member active; ledger/SQL anual no declarado aplicado a Neon. La mayoría opera en UTC; monthly report reminders opera en America/Mexico_City por ser comunicación de calendario local; cron-alert-check y fcm-tokens-stale-cleanup no declaran zona horaria. -->
 
 ## Descripción de dominio
 
@@ -34,8 +34,8 @@ Varios jobs están gobernados por `system_config` o feature flags (ver «Feature
 
 **Solape**: si la clave ya está tomada, la corrida termina como `skipped`.
 
-- Ejecución programada: en los jobs 4, 5, 9 y 10 escribe una fila `skipped` con `reason: run_lock_held` en `cron_run_log`. En los jobs 12, 16 y 17, que no registran corridas, solo deja un aviso (`warning`) en el log.
-- Ejecución manual: siempre escribe una fila `skipped`, también en los jobs 12, 16 y 17.
+- Ejecución programada: en los jobs 4, 5, 9, 10 y 17 escribe una fila `skipped` con `reason: run_lock_held` en `cron_run_log`. En los jobs 12 y 16, que no registran corridas, solo deja un aviso (`warning`) en el log.
+- Ejecución manual: siempre escribe una fila `skipped`, también en los jobs 12 y 16.
 
 | Job | Clave | TTL |
 |---|---|---|
@@ -50,7 +50,7 @@ Varios jobs están gobernados por `system_config` o feature flags (ver «Feature
 ### Inventario de jobs
 
 > [!NOTE]
-> Recuento del 2026-12-14 contra `development`: 24 `@Cron`, uno por entrada de la allowlist. 17 corren en UTC, 5 en `America/Mexico_City` y 2 sin zona; 21 registran su corrida en `cron_run_log`, y 12 notifican. Los últimos en entrar son el job 22 `family-majority-release` (backend #654), el 23 `insurance-deadline-reminder` (backend #732, app #331) y el 24 `ecclesiastical-year-close` (backend #733).
+> Recuento del 2026-12-14 contra `development`: 24 `@Cron`, uno por entrada de la allowlist. 17 corren en UTC, 5 en `America/Mexico_City` y 2 sin zona; 22 registran su corrida en `cron_run_log` (desde sacdia-backend #755 también el job 17), y 12 notifican. Los últimos en entrar son el job 22 `family-majority-release` (backend #654), el 23 `insurance-deadline-reminder` (backend #732, app #331) y el 24 `ecclesiastical-year-close` (backend #733).
 
 Los 24 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron-jobs/cron-job.registry.ts` (un spec escanea las fuentes y falla si un `@Cron` aparece o desaparece sin entrada). La columna «Job» muestra el nombre de `cron_run_log.job_name` (`jobName` del registro). «Notifica» marca los jobs que envían **avisos reales** (push, bandeja o correo) a personas.
 
@@ -72,7 +72,7 @@ Los 24 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron
 | 14 | Annual reports auto-generate (`annual-reports-auto-generate`) | `30 3 * * *` | diario, 03:30 UTC | `annual-reports` | No | `cron:` · 23 h |
 | 15 | Quarterly reports auto-generate (`quarterly-reports-auto-generate`) | `0 3 * * *` | diario, 03:00 UTC | `quarterly-reports` | No | `cron:` · 23 h |
 | 16 | Cron alert check (`cron-alert-check`) | `5,20,35,50 * * * *` | cada 15 minutos (minutos :05, :20, :35, :50), zona del proceso | `common` | Sí (correo + bandeja a super-admin) | `cron-run:` · 10 min (solo aviso) |
-| 17 | Stale FCM tokens cleanup (`fcm-tokens-stale-cleanup`) | `0 3 * * 0` | domingos 03:00, zona del proceso | `notifications` | No | `cron-run:` · 10 min (solo aviso) |
+| 17 | Stale FCM tokens cleanup (`fcm-tokens-stale-cleanup`) | `0 3 * * 0` | domingos 03:00, zona del proceso | `notifications` | No | `cron-run:` · 10 min |
 | 18 | Dependent profiles purge (`dependent-profiles-purge`) | `20 4 * * *` | diario 04:20 UTC | `guardianships` | No | `cron:` · 23 h |
 | 19 | Pending teen guardian (`pending-teen-guardian`) | `40 4 * * *` | diario 04:40 UTC | `guardianships` | Sí (push + bandeja al adolescente) | `cron:` · 23 h |
 | 20 | Family age transitions (`family-age-transitions`) | `0 14 * * *` | diario 14:00 UTC | `guardianships` | Sí (push + bandeja a tutores) | `cron:` · 23 h |
@@ -84,9 +84,9 @@ Los 24 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron
 Notas del inventario:
 
 - Los jobs 1, 3 y 6 delegan el trabajo a una cola BullMQ cuando hay Redis (5 intentos, backoff exponencial desde 1 min); sin Redis corren en línea y sin reintento. El job 21 hace lo mismo con 3 intentos y un `jobId` por mes. Los otros 17 corren en el propio `@Cron`.
-- `fcm-tokens-cleanup` era el nombre de `@Cron` de **dos** métodos: el job 10 (`CleanupService.cleanupInactiveFcmTokens`, inactivos >90 d, registra corrida) y el job 17 (`FcmTokensService.cleanupOldTokens`, `last_used` >90 d, no registra corrida). Con el nombre duplicado, solo uno de los dos se programaba. Corregido en la rama `feat/admin-run-cron-now` (sin hash todavía): el `@Cron` del job 17 pasa a llamarse `fcm-tokens-stale-cleanup`, igual que en el registro de crones.
+- `fcm-tokens-cleanup` era el nombre de `@Cron` de **dos** métodos: el job 10 (`CleanupService.cleanupInactiveFcmTokens`, inactivos >90 d, registra corrida) y el job 17 (`FcmTokensService.cleanupOldTokens`, `last_used` >90 d, registra corrida desde sacdia-backend #755). Con el nombre duplicado, solo uno de los dos se programaba. Corregido en la rama `feat/admin-run-cron-now` (sin hash todavía): el `@Cron` del job 17 pasa a llamarse `fcm-tokens-stale-cleanup`, igual que en el registro de crones.
 - La columna «Candado» indica el candado de cada job, con su TTL entre paréntesis: `cron:<job>` es su candado Redis propio y `cron-run:<job>` el candado de corrida compartido (ver «Candado de corrida compartido»).
-- No registran fila en `cron_run_log` tres jobs: `cron-alert-check` (16), `fcm-tokens-stale-cleanup` (17) e `investiture-achievement-intent` (12). Los otros 18 sí.
+- No registran fila en `cron_run_log` dos jobs: `cron-alert-check` (16) e `investiture-achievement-intent` (12). Los otros 22 sí (el job 17 `fcm-tokens-stale-cleanup` pasó a registrarla en sacdia-backend #755).
 
 ## Detalle por job
 
@@ -326,7 +326,7 @@ Notas del inventario:
 - **Clase**: `FcmTokensService`
 - **Cron**: `0 3 * * 0`, **sin `timeZone`** (domingos 03:00, zona del proceso). Su `@Cron` se llamaba `fcm-tokens-cleanup`, igual que el del job 10 (con el nombre duplicado, solo uno de los dos se programaba); se renombra a `fcm-tokens-stale-cleanup` en la rama `feat/admin-run-cron-now` (sin hash todavía).
 - **Propósito**: `deleteMany` de `user_fcm_tokens` con `last_used` anterior a 90 días (activos o no). Complementa al job 10, que borra los inactivos por `modified_at`.
-- **Registro**: no usa `CronRunLogger` (sin fila en `cron_run_log`). **Candado**: `cron-run:fcm-tokens-stale-cleanup` (TTL 10 min; un solape solo deja aviso en el log). Errores capturados y logueados sin throw. El registro de crones ya lo nombra `fcm-tokens-stale-cleanup`.
+- **Registro**: envuelve el borrado en `CronRunLogger.track` desde sacdia-backend #755, como los demás jobs: `items_processed` = tokens borrados, fila `failed` si el borrado falla (el `@Cron` captura y loguea el error, sin throw). **Candado**: `cron-run:fcm-tokens-stale-cleanup` (TTL 10 min; si está tomado, deja una fila `skipped`, también en la ejecución programada). Una ejecución manual devuelve `run_id`. El registro de crones ya lo nombra `fcm-tokens-stale-cleanup`.
 - **Notifica**: no.
 
 ### 18. Dependent profiles purge
@@ -421,7 +421,7 @@ Notas del inventario:
 2. **Idempotencia**: cada job debe ser seguro de re-ejecutar. Los mecanismos son lock distribuido en Redis (jobs 1, 2, 7, 8, 11, 13, 14, 15, 18, 19, 20), lock por año dentro del recálculo (job 3), candado de corrida compartido `cron-run:<job>` (jobs 4, 5, 9, 10, 12, 16, 17), verificación de estado previo (jobs 4, 5, 6, 12, 16), `deleteMany` con condición temporal (jobs 9, 10, 17) y ledger `club_year_transitions` + lock de transacción por club (job 11).
 3. **Fire-and-forget**: fallos dentro de un job no deben propagarse fuera del job. Los errores se loguean con contexto suficiente para diagnóstico posterior. Los jobs 18, 19 y 20 marcan la corrida como `failed` si algún elemento falla, para que `cron_run_log` y `cron-alert-check` lo reporten, y reintentan en la siguiente corrida.
 4. **Batching**: jobs con alcance masivo (jobs 1, 5, 6, 18, 19, 20) procesan en lotes con timeout propio o tamaño fijo. El batch siguiente se recupera en la próxima ejecución programada.
-5. **Logging estructurado**: los jobs críticos (jobs 1, 2, 3, 4, 8) emiten logs con métricas contables (procesados, omitidos, fallidos). 21 de los 24 jobs persisten además cada corrida en `cron_run_log` (ver «Observabilidad admin»).
+5. **Logging estructurado**: los jobs críticos (jobs 1, 2, 3, 4, 8) emiten logs con métricas contables (procesados, omitidos, fallidos). 22 de los 24 jobs persisten además cada corrida en `cron_run_log` (ver «Observabilidad admin»).
 
 ## Feature flags / system_config
 
@@ -461,7 +461,7 @@ El resto de jobs no tiene feature flag; están siempre activos una vez `Schedule
 
 ## Gaps y pendientes
 
-- **Alerting sin cobertura de «job que no corrió»**: `cron-alert-check` (job 16) avisa de fallos, lentitud y tasa de error de corridas registradas, pero no detecta un job que dejó de ejecutarse (por ejemplo, con el servicio dormido). Tres jobs no registran corrida y quedan fuera de la vigilancia: `cron-alert-check`, `fcm-tokens-stale-cleanup` e `investiture-achievement-intent`.
+- **Alerting sin cobertura de «job que no corrió»**: `cron-alert-check` (job 16) avisa de fallos, lentitud y tasa de error de corridas registradas, pero no detecta un job que dejó de ejecutarse (por ejemplo, con el servicio dormido). Dos jobs no registran corrida y quedan fuera de la vigilancia: `cron-alert-check` e `investiture-achievement-intent`.
 - **`reports.auto_generate_enabled` default false**: la generación automática de reportes mensuales está en dark launch; en producción requiere activación manual por ambiente. `reports.annual_auto_generate_enabled` y `reports.quarterly_auto_generate_enabled` las pone en `true` la migración `20261112120000_periodic_reports_from_monthly` (aplicada en `development`, `staging` y `production` el 2026-11-12).
 - **Dos limpiezas de tokens FCM que se solapan en intención** (jobs 10 y 17: inactivos por `modified_at` frente a sin uso por `last_used`). Pendiente decidir si se unifican. El nombre de `@Cron` duplicado `fcm-tokens-cleanup` (con el que solo uno de los dos se programaba) se corrigió en la rama `feat/admin-run-cron-now`, que renombra el del job 17 a `fcm-tokens-stale-cleanup` (sin hash todavía).
 - **Zona del proceso en dos jobs**: `cron-alert-check` y `fcm-tokens-stale-cleanup` no declaran `timeZone`; si el proceso no corre en UTC, su hora efectiva cambia.
@@ -475,12 +475,13 @@ El admin tiene dos superficies complementarias de observabilidad: BullMQ (colas)
 ### Colas BullMQ (lector transitorio)
 
 - Endpoint: `GET /api/v1/admin/analytics/jobs-overview` (guards `JwtAuthGuard` + `GlobalRolesGuard` + `@GlobalRoles('admin', 'super_admin')`).
-- Servicio: `sacdia-backend/src/analytics/jobs-overview.service.ts` con `@InjectQueue` de las 3 colas vigentes: `notifications`, `achievements`, `data-exports`.
-- Módulo: `AnalyticsModule` registra las 3 colas condicionalmente via `isRedisConfigured()` (patrón convencional del proyecto); si Redis no está configurado, el endpoint responde `503 ServiceUnavailableException` en lugar de crashear al boot.
+- Servicio: `sacdia-backend/src/analytics/jobs-overview.service.ts` con `@InjectQueue` de las 6 colas vigentes, en este orden: `notifications`, `emails`, `achievements`, `background-jobs`, `master-honors` y `certificate-import-ocr` (las dos últimas entran con sacdia-backend #755).
+- Módulo: `AnalyticsModule` registra las 6 colas condicionalmente via `isRedisConfigured()` (patrón convencional del proyecto); si Redis no está configurado, el endpoint responde `503 ServiceUnavailableException` en lugar de crashear al boot.
 - Response:
   ```
   { queues: [{ name, waiting, active, completed, failed, delayed, paused }], recent_failed: [{ job_id, queue, name, failed_reason, attempts, timestamp }] }
   ```
+  `recent_failed` junta hasta 20 fallos por cola (`getFailed(0, 19)`), del más reciente al más antiguo, con tope global de 50 (antes 20), y `failed_reason` va saneado (sin rutas ni trazas). El panel ya no muestra la cifra `completed` de cada cola: es lo que Redis conserva según las opciones de cada job, no un total diario (sacdia-admin #368).
   BullMQ 6: `paused` en overview queda 0. Jobs de cola pausada viven en `waiting`. Health `GET .../queues/:queueName/health` sigue con `paused` booleano vía `queue.isPaused()`.
 - Es lector puro del estado transitorio de BullMQ (no persiste, no muta).
 
@@ -488,7 +489,7 @@ El admin tiene dos superficies complementarias de observabilidad: BullMQ (colas)
 
 - Tabla: `cron_run_log` (`sacdia-backend/prisma/schema.prisma`). Migración manual: `prisma/migrations/20260422000000_add_cron_run_log/migration.sql`.
 - Helper reusable: `CronRunLogger` en `sacdia-backend/src/common/services/cron-run-logger.service.ts` con métodos `track(jobName, fn, meta?)` y `trackSkipped(jobName, reason?)`. Exportado desde `CommonModule` (global).
-- Instrumentación: 21 de los 24 `@Cron` envuelven su lógica en `cronLogger.track(...)` retornando `{ itemsProcessed: number }` donde aplique (en los jobs 1, 3, 6, 21 y 23 la llamada ocurre en el worker de BullMQ cuando hay Redis). No registran corrida `cron-alert-check`, `fcm-tokens-stale-cleanup` e `investiture-achievement-intent`.
+- Instrumentación: 22 de los 24 `@Cron` envuelven su lógica en `cronLogger.track(...)` retornando `{ itemsProcessed: number }` donde aplique (en los jobs 1, 3, 6, 21 y 23 la llamada ocurre en el worker de BullMQ cuando hay Redis). No registran corrida `cron-alert-check` e `investiture-achievement-intent`. `fcm-tokens-stale-cleanup` la registra desde sacdia-backend #755 (`items_processed` = tokens borrados).
 - Naming canónico de jobs (columna `job_name`):
   - `monthly-reports-auto-generate`
   - `monthly-reports-reminders`
@@ -509,28 +510,36 @@ El admin tiene dos superficies complementarias de observabilidad: BullMQ (colas)
   - `pending-teen-guardian`
   - `family-age-transitions`
   - `family-majority-release`
-  - (sin corrida registrada: `cron-alert-check`, `fcm-tokens-stale-cleanup`, `investiture-achievement-intent`; solo existen como nombre del registro de crones)
+  - `fcm-tokens-stale-cleanup`
+  - (sin corrida registrada: `cron-alert-check`, `investiture-achievement-intent`; solo existen como nombre del registro de crones)
 - Status valores: `running | completed | failed | skipped` (CHECK constraint en SQL).
-- Endpoint: `GET /api/v1/admin/analytics/cron-runs` — retorna `{ recent[], stats[] }`. `recent` es última ejecución por job vía `DISTINCT ON (job_name)`. `stats` agrega `avg_duration_ms_30d`, `failure_rate_7d`, `last_success`, `last_failure`, `total_runs_7d` por job.
+- Endpoint: `GET /api/v1/admin/analytics/cron-runs` — retorna `{ recent[], stats[] }`. `recent` es última ejecución por job vía `DISTINCT ON (job_name)`. `stats` agrega `avg_duration_ms_30d`, `failure_rate_7d`, `last_success`, `last_failure`, `total_runs_7d`, `failures_7d` y `consecutive_failures` por job. `consecutive_failures` cuenta las corridas `failed` más nuevas que la última `completed` del job (30 días si nunca completó); `skipped` y `running` ni cuentan ni cortan la racha, y no tiene tope (el chequeo de `cron-alert-check` mira solo las últimas 8 corridas). Ambos campos llegan con sacdia-backend #755.
 - Cada elemento de `recent[]` incluye `trigger` (`'manual' | 'scheduled'`) y `triggered_by` (`user_id` del super-admin de una ejecución manual, o `null`). Mergeado en `development` el 2026-10-21 (PR #535 de sacdia-backend; rama `feat/admin-run-cron-now`, ver «Ejecutar ahora»).
 - Sin dependencia de Redis — siempre disponible.
 
 ### Página admin
 
-`/dashboard/system/jobs` — Server Component `revalidate=30` con `Promise.allSettled` sobre ambos endpoints:
-- Sección "Colas BullMQ": cards por cola (failed en rojo si > 0), tabla de últimos 20 fallos con tooltip, refresh button.
-- Sección "Cron Jobs": tabla con las 20 rows siempre visibles (catálogo de `GET /admin/cron-jobs`; si no responde, cae a la lista de nombres conocida en `src/lib/system/cron-jobs.ts`), columnas Job / Última ejecución / Status / Duración / Items / Último éxito / Último fallo / Tasa fallo 7d / Runs 7d. Status badges coloreados.
-- Degradación grácil: si una de las 2 llamadas falla, la otra renderiza normalmente.
-- Nav: entrada "Jobs & Colas" en sección Sistema, icon `Activity`, permiso `system_config:read`.
+**Sistema V2 «Lo que falla primero»** (sacdia-admin #368, sobre sacdia-backend #755). `/dashboard/system/jobs`, Server Component `revalidate=0` que pide en paralelo (`Promise.allSettled`) seis bloques: `jobs-overview`, `cron-runs`, `GET /admin/cron-jobs`, `GET /admin/cron-alerts?unresolved=true`, `GET /health/details` y `cron-runs/history`. Cada bloque tiene su propio estado de error; si uno falla, los demás se muestran.
+
+- **Cabecera**: una frase de hallazgo («2 tareas fallan, 3 trabajos fallidos en colas y 1 aviso abierto») y la hora de la última actualización.
+- **Necesita atención**, en este orden: tareas cuya última corrida falló (con la racha de `consecutive_failures` y la próxima corrida), avisos abiertos de `cron_alerts_log` agrupados por tarea y condición (tardó de más, fallos seguidos, más de la mitad de las corridas del último día fallidas), con el conteo y la fecha del más antiguo, porque `cron-alert-check` vuelve a avisar cada 6 h mientras la condición siga, y trabajos fallidos de las 6 colas agrupados por cola y motivo (los motivos que solo cambian en números cuentan como uno y se muestran recortados; la hoja trae el texto completo). Sin nada pendiente, una frase que lo dice y cuándo corrió la última revisión.
+- **Tareas programadas**: las 24 del catálogo agrupadas por frecuencia (varias veces al día, diarias, semanales, mensuales, anuales), con el horario en palabras en hora de Ciudad de México, la última y la próxima corrida y los fallos de 7 días. Chips: Todas · Con fallos · Envían avisos · Borran datos. Si el catálogo no responde, se listan sin horario.
+- **Columna lateral**: las 6 colas (en espera, en curso, fallidos, programados) y los servicios de `/health/details` en palabras (base de datos, caché, notificaciones push, Sentry), sin texto de error crudo. El panel ya no muestra la cifra `completed` de cada cola (D9).
+- **Historial** al final: 10 corridas por página, filtros de tarea y estado en la URL. La ruta vieja `/dashboard/system/jobs/history` redirige aquí conservando los filtros.
+- **Hojas laterales**: tarea (descripción, horario, últimas 8 corridas), trabajo fallido, grupo de trabajos y corrida (metadatos y error completo).
+- **Tareas sin registro**: `cron-alert-check` e `investiture-achievement-intent` no escriben `cron_run_log`; la tabla y su hoja dicen «No registra corridas» en lugar de mostrarlas como tareas que nunca corrieron.
+- **Acciones** (solo `super-admin`, capacidades `run`, `retry` y `resolve_alert` de `admin-system-jobs`): reintentar un trabajo fallido, ejecutar una tarea y marcar avisos como atendidos (en un grupo, «Marcar los N como atendidos» resuelve cada aviso con `POST /admin/cron-alerts/:id/resolve`, uno tras otro, y se detiene en el primer error). Ejecutar pide confirmación con `AlertDialog`: «Ejecutar y avisar» en las tareas que envían avisos, «Ejecutar y borrar» en rojo para `dependent-profiles-purge` y `data-export-cleanup`, y un texto propio para la evaluación de miembro del mes. `admin` y `assistant-admin` ven todo sin esos botones.
+- **Textos**: etiquetas en español de las 24 tareas y de los trabajos de cada cola, en los 4 idiomas del panel.
 
 ### Ejecutar ahora (jobs bajo demanda)
 
 **Estado**: IMPLEMENTADO en las ramas `feat/admin-run-cron-now` de sacdia-backend (commits `2bacda55` y `bb57a925`) y sacdia-admin (commits `34d9e4e`, `ac40318`, `1c21151` y `5026a0a`), **mergeadas en `development` el 2026-10-21** (PR #535 de sacdia-backend y PR #247 de sacdia-admin). Contrato y errores completos en `docs/api/ENDPOINTS-LIVE-REFERENCE.md`, «Jobs programados bajo demanda».
 
 - **Para qué.** Con el servicio de `development` dormido los crones no corren (ver «Infraestructura»). Un super-admin puede ejecutar un job a mano; es la forma de correrlos en desarrollo.
-- **API** (solo `super-admin`, 10 por minuto): `GET /api/v1/admin/cron-jobs` (los 24 jobs de la allowlist con su cron de 5 campos, zona horaria y si son ejecutables) y `POST /api/v1/admin/cron-jobs/:jobName/run` (200; espera al job; 404 `CRON_JOB_NOT_FOUND` si no está en la lista). Ejecuta el mismo método que el scheduler, con el **mismo candado** (`cron-run:<job>` en los jobs de «Candado de corrida compartido»; `cron:<job>` en los que tienen candado propio) y la **misma fila** de `cron_run_log`, marcada `metadata.trigger = 'manual'` y `metadata.triggered_by`. Si el job ya corre (por el scheduler u otra ejecución manual), responde `skipped` y deja una fila `skipped`. Los jobs respaldados por BullMQ (`monthly-reports-auto-generate`, `rankings-recalculate`, `finance-period-closing`, `finance-month-end-reminder`, `insurance-deadline-reminder`) devuelven `enqueued: true` cuando hay Redis y terminan en el worker. Audita `admin.cron_job.run`.
-- **Allowlist.** Los 24 `@Cron` del código, uno por uno (`src/admin/cron-jobs/cron-job.registry.ts`); un spec escanea las fuentes y falla si aparece o desaparece un `@Cron` sin entrada, así que añadir un job obliga a decidir si se expone. El inventario de arriba lista los mismos 24 jobs que la allowlist (antes listaba 12). `fcm-tokens-stale-cleanup` es el `cleanupOldTokens` de `FcmTokensService` (job 17), que compartía nombre de scheduler con `cleanup.service.ts` hasta el renombrado de la rama, y no registra corrida.
-- **Panel**: en `/dashboard/system/jobs`, columna «Acciones» con «Ejecutar ahora» y un `AlertDialog` de confirmación, visible solo para un super-admin y en los 24 jobs del catálogo (todos son ejecutables, `runnable: true`). Muestra la insignia «Manual» y, si `enqueued` es `true`, el aviso «En cola». Si la petición se corta (408, 502 o 504) avisa que la ejecución sigue en el servidor y refresca el historial.
+- **API**: `GET /api/v1/admin/cron-jobs` (`admin`, `assistant-admin` y `super-admin`; los 24 jobs de la allowlist con su cron de 5 campos, zona horaria, si son ejecutables y `next_run_at`, la próxima ejecución del scheduler en ISO 8601 UTC, `null` si no está programado) y, solo `super-admin` y 10 por minuto, `POST /api/v1/admin/cron-jobs/:jobName/run` (200; espera al job; 404 `CRON_JOB_NOT_FOUND` si no está en la lista). Ejecuta el mismo método que el scheduler, con el **mismo candado** (`cron-run:<job>` en los jobs de «Candado de corrida compartido»; `cron:<job>` en los que tienen candado propio) y la **misma fila** de `cron_run_log`, marcada `metadata.trigger = 'manual'` y `metadata.triggered_by`. Si el job ya corre (por el scheduler u otra ejecución manual), responde `skipped` y deja una fila `skipped`. Los jobs respaldados por BullMQ (`monthly-reports-auto-generate`, `rankings-recalculate`, `finance-period-closing`, `finance-month-end-reminder`, `insurance-deadline-reminder`) devuelven `enqueued: true` cuando hay Redis y terminan en el worker. Audita `admin.cron_job.run`.
+- **Allowlist.** Los 24 `@Cron` del código, uno por uno (`src/admin/cron-jobs/cron-job.registry.ts`); un spec escanea las fuentes y falla si aparece o desaparece un `@Cron` sin entrada, así que añadir un job obliga a decidir si se expone. El inventario de arriba lista los mismos 24 jobs que la allowlist (antes listaba 12). `fcm-tokens-stale-cleanup` es el `cleanupOldTokens` de `FcmTokensService` (job 17), que compartía nombre de scheduler con `cleanup.service.ts` hasta el renombrado de la rama, y registra corrida desde sacdia-backend #755.
+- **Pantalla**: Sistema V2 (sacdia-admin #368). En RBAC, `admin-system-jobs` tiene las capacidades `run` (ejecutar ahora), `retry` (reintentar un trabajo fallido de una cola) y `resolve_alert` (marcar un aviso de tarea como atendido), las tres con `system.jobs.run` (solo `super-admin`, igual que el backend). `admin` y `assistant-admin` leen todo en Sistema (colas, tareas con horario y próxima ejecución, avisos, salud de servicios e historial), pero no reintentan, ejecutan ni resuelven.
+- **Panel**: en `/dashboard/system/jobs`, «Ejecutar ahora» en la hoja de cada tarea con un `AlertDialog` de confirmación, visible solo para un super-admin y en los 24 jobs del catálogo (todos son ejecutables, `runnable: true`). Muestra la insignia «Manual» y, si `enqueued` es `true`, el aviso «En cola». Si la petición se corta (408, 502 o 504) avisa que la ejecución sigue en el servidor y refresca el historial.
 - **Cuidado: no es una simulación.** Corre la lógica real sobre los datos reales de la base. Los jobs que notifican a personas pueden enviar avisos reales; son los 10 marcados «Sí» en la columna «Notifica» del inventario: `monthly-reports-reminders`, `member-of-month-auto-evaluate`, `activities-reminder`, `investiture-authorization-reminders`, `cron-alert-check`, `pending-teen-guardian`, `family-age-transitions` y, solo si omite un plan de directiva, `ecclesiastical-year-cut`, y `ecclesiastical-year-close` (puede enviar los avisos de cierre; forzarlo cierra todo año vencido de verdad). Los más sensibles son `activities-reminder` (push a las secciones con actividades próximas) y `cron-alert-check` (correo y aviso a los super-admin). Antes de ejecutar un job que notifica, confirma que los destinatarios sean de prueba (lista completa en el contrato).
 - **Jobs largos y tiempo de espera HTTP.** La petición dura lo que dure el job. El backend responde 408 a los 30 s por defecto (`REQUEST_TIMEOUT_MS`) y Render puede cortar antes (502/504), pero el trabajo **no se cancela**: sigue en el servidor, mantiene el candado hasta terminar y escribe su fila de `cron_run_log`. Ante un corte no reintentes: revisa el historial.
 
@@ -548,13 +557,13 @@ Threshold alerting (failure_rate > umbral) se configura en la UI de Sentry via i
 
 **Estado**: IMPLEMENTADO 2026-04-22.
 
-- Endpoint: `POST /api/v1/admin/analytics/jobs/:queue/:jobId/retry` (`@GlobalRoles('super_admin')` — más restrictivo que lectura).
+- Endpoint: `POST /api/v1/admin/analytics/jobs/:queue/:jobId/retry` (`@GlobalRoles('super_admin')` — más restrictivo que lectura). Acepta las 6 colas de `jobs-overview`.
 - Servicio: `jobs-overview.service.ts` método `retryFailedJob(queueName, jobId)`:
   - `NotFoundException` si cola o job no existen.
   - `ConflictException` (409) si job está `active`.
   - `BadRequestException` (400) si job no está `failed`.
   - Llama `job.retry()` de BullMQ 5.x.
-- UI: botón "Retry" por fila en tabla de failed jobs con `AlertDialog` de confirmación shadcn, `toast` sonner on success/error, `router.refresh()`. Disabled si `job_id === null` o si hay retry en flight para esa fila.
+- UI: «Reintentar» en la hoja del trabajo fallido de Sistema (solo `super-admin`, capacidad `retry`), con `toast` de resultado y refresco de la página.
 
 ### Búsqueda/filtrado histórico cron runs
 
@@ -563,8 +572,7 @@ Threshold alerting (failure_rate > umbral) se configura en la UI de Sentry via i
 - Endpoint: `GET /api/v1/admin/analytics/cron-runs/history?job_name&status&since&until&page&limit` (`@GlobalRoles('admin', 'super_admin')`).
 - Servicio: `cron-runs.service.ts` método `getHistory(params)` con query Prisma paginada (`skip`/`take` + `orderBy started_at desc`), filtros dinámicos por job_name, status y rango de fechas.
 - Response: `{ total, page, limit, items: CronHistoryItem[] }`. Max limit 100.
-- Página admin: `/dashboard/system/jobs/history` Server Component `revalidate=0` + Client Component con filtros URL-searchParams, tabla paginada, Dialog de detalle con metadata JSON + error_message completo.
-- Link "Ver historial" junto al header de sección "Cron Jobs" en `/dashboard/system/jobs`.
+- Página admin: bloque «Historial» de `/dashboard/system/jobs` (sacdia-admin #368), 10 por página, filtros en la URL y hoja de detalle con metadatos y error completo; `/dashboard/system/jobs/history` redirige ahí.
 
 ## Prioridad y siguiente acción
 
