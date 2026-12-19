@@ -26,9 +26,12 @@ La feature existe en backend, admin, app movil y base de datos. Los endpoints es
   - Scopes de acting-for (backend #696): las tres primeras llevan `@ActingScope('achievements:read')` (adolescente activo y dispositivo vinculado; antes `member:read`); el detalle sigue con `member:read`. Ver `docs/api/ENDPOINTS-LIVE-REFERENCE.md`, «Scopes de la Fase 3a».
 - **Admin surface bajo JWT + `GlobalRoles(admin|super_admin)` + permiso `achievements:manage`**:
   - `GET /api/v1/admin/achievements/stats`
+  - `GET /api/v1/admin/achievements/events` - los 7 eventos que el sistema emite (Configuración V2, sacdia-backend #760)
   - `GET|POST /api/v1/admin/achievements/categories`
   - `PATCH|DELETE /api/v1/admin/achievements/categories/:categoryId`
-  - `GET|POST /api/v1/admin/achievements`
+  - `GET|POST /api/v1/admin/achievements` - el listado suma `earned_count` e `in_progress_count` por logro; crear o editar con un evento que el sistema no emite responde 400 `ACHIEVEMENT_EVENT_UNKNOWN`; un `criteria` que el manejador de su tipo no acepta responde 400 `ACHIEVEMENT_CRITERIA_INVALID` (antes se guardaba igual)
+  - formas de `criteria` desde Configuración V2 (sacdia-backend #760): `MILESTONE` sin `field` ni `target` (`{"event":"member_of_month.awarded","operator":"eq"}`) se cumple con que ocurra el evento; con `field`, `target` puede ser texto, número o booleano. Una condición de `COMPOUND` acepta `operator: "streak"` con `streak_unit` (`day`, `week` o `month`) y `target` ≥ 1, contada con la misma regla de racha que `STREAK` (`handlers/streak-periods.ts`)
+  - «Miembro del Mes» y «Leyenda Viviente» no se podían ganar: el primero pedía `payload.awarded`, que el evento no envía, y el segundo usaba una racha que `COMPOUND` no contaba. La migración `20261218170000_achievement_criteria_fix` reescribe el criterio de «Miembro del Mes» solo si sigue con el valor viejo (aplicada en Neon `development`, `staging` y `production` el 2026-12-18; en `staging` y `production` no existe «Miembro del Mes», así que no cambió filas). Quienes ya fueron Miembro del Mes reciben el logro con su siguiente evento, o con la evaluación retroactiva, que ninguna pantalla llama
   - `GET|PATCH|DELETE /api/v1/admin/achievements/:achievementId`
   - `POST /api/v1/admin/achievements/:achievementId/image` - multipart con campo `file`, maximo 2 MB, PNG/SVG/WebP
   - `POST /api/v1/admin/achievements/retroactive/:achievementId`
@@ -61,6 +64,7 @@ La feature existe en backend, admin, app movil y base de datos. Los endpoints es
 - **Admin web**: `sacdia-admin/src/lib/api/achievements.ts`
   - opera CRUD, estadisticas, upload de badge y evaluacion retroactiva
   - usa `PATCH` para updates, `scope` `GLOBAL|CLUB_TYPE|ECCLESIASTICAL_YEAR` y el campo multipart `file`, alineados con runtime
+  - **Configuración V2** (sacdia-admin #372, en `/dashboard/configuration`): una sola pantalla «Logros» con pestañas Prendidos y Apagados y secciones por categoría. La hoja de un logro muestra la regla en palabras, los conteos (obtenido y en progreso) y «Así lo ve un miembro». Crear y editar es un modal de 2 pasos que ofrece solo los 7 eventos reales (`GET /admin/achievements/events`). Apagar un logro abre un AlertDialog que explica que quienes lo tienen dejan de verlo en la app y que sus puntos dejan de contar. La hoja de categorías bloquea el borrado de una categoría con logros activos. Se quitaron del formulario los campos inertes de «alcance»: el criterio de evaluación no los usa, aunque la API conserva `scope` y `club_type_id`. Una condición de racha dentro de una regla compuesta se muestra como «N semanas seguidas» y se guarda igual. Elegir «Nada antes» quita el prerrequisito: el formulario envía `prerequisite_id: null` (antes no lo enviaba y el prerrequisito se quedaba).
 
 ### Eventos emitidos que alimentan achievements
 - **Verificados en runtime**:

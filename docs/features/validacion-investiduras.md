@@ -296,7 +296,9 @@ Rediseño «Agenda y decisión», con el detalle «con insignias» (backend #746
 - Deciden `super-admin`, el Campo (`director-lf`, `assistant-lf`) y el pastor asignado al distrito. Un pastor sin distrito asignado ve un vacío que dice a quién pedirlo («Ventana y pastores»); un rol de Campo sin Campo, también.
 - Un admin u otro rol que llega por enlace ve «Las investiduras las deciden el Campo y los pastores de distrito. Tú configuras la ventana.», con enlace a «Ventana y pastores» si puede consultarla.
 - El enlace «Ventana y pastores» de la lista solo aparece si quien mira puede consultar la ventana.
-- La unión solo consulta la ventana y los pastores: no asigna ni decide. El fixture del admin ya no los marca como asignadores de pastores (el backend nunca lo permitió); ver `docs/features/auth/RBAC-ENFORCEMENT-MATRIX.md`.
+- La unión solo consulta la ventana y los pastores: no asigna ni decide.
+- `can_assign` en `GET /districts/:id/investiture-pastors` es true solo para el `director-lf` o `assistant-lf` del Campo local del distrito, con cupo libre. Antes la comparación del super-admin usaba una constante equivocada y la unión y el super-admin veían botones que el servicio rechazaba. `super-admin` salió además de los guards de asignar, quitar y buscar candidatos (el servicio ya lo rechazaba; solo cambia el código de la negativa: el guard responde antes). Configuración V2, sacdia-backend #760.
+- «Ventana y pastores» vive ahora en `/dashboard/configuration` (Investidura › Ventana y pastores; Configuración V2, sacdia-admin #372): barra del año; confirmación solo cuando un guardado abre o cierra la ventana hoy; primero los distritos sin pastor; asignar y quitar solo con `can_assign`; un 403 en los endpoints de pastores (admin, asistente de admin y directores de división no los gestionan) muestra una línea tranquila en lugar de un error. El Resumen de Configuración cuenta los distritos sin pastor y los pastores cuya cuenta perdió el rol. El fixture del admin ya no los marca como asignadores de pastores (el backend nunca lo permitió); ver `docs/features/auth/RBAC-ENFORCEMENT-MATRIX.md`.
 
 ### Lista
 

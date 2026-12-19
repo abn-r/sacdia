@@ -142,7 +142,7 @@ Filas insertadas por migraciones (idempotentes con `ON CONFLICT`). No tocar, per
 | `ranking_weight_configs` | Default global 60/15/15/10 (`club_type_id = NULL`) | `20260428000100` |
 | `enrollment_ranking_weights` | Default global 50/30/20 `is_default = true` | `20260429000002` |
 | `award_categories` | AAA / AA / A (scope `member`) + categorías club | `20260429000003`, `20260501000000` |
-| `system_config` | `ranking.finance_closing_deadline_day`, `ranking.recalculation_enabled`, `scoring.category_max_points_cap`, y otras | varias |
+| `system_config` | `ranking.recalculation_enabled`, `scoring.category_max_points_cap`, y otras | varias |
 | `camporee_event_types` | `general` + otros | `20260520225303`, `20260521120000` |
 | `material_categories` | Uniforme, Pañoletas, Libros, Distintivos, Insignias… | `20260514140000` |
 | `role_slot_limits` | director 1, deputy-director 2, secretary 1, treasurer 1, secretary-treasurer 1 | `20260529195800` (no-op si `roles` vacío; por eso existe el SQL en seeds) |
@@ -198,18 +198,16 @@ Llaves `system_config` leídas en runtime y su default si faltan (todas opcional
 | `reports.auto_generate_enabled` | OFF (solo `'true'` activa) | Sí (`true`) |
 | `reports.auto_generate_day` | 5 | Sí |
 | `scoring.category_max_points_cap` | 20 | Sí (seed + migración) |
-| `investiture.min_monthly_reports` | **sin lectura en `src/`** | Sí (llave muerta) |
-| `membership.pending_timeout_days` | 8 | No |
-| `ranking.finance_closing_deadline_day` | 5 | Migración |
+| `membership.pending_timeout_days` | 8 | Migración `20261218160000_system_config_v2` |
 | `ranking.recalculation_enabled` | ON | Migración |
-| `ranking.activities_registered_target` | 12 | No |
+| `ranking.activities_registered_target` | 12 | Migración `20261218160000_system_config_v2` |
 | `member_ranking.recalculation_enabled` | ON | No |
 | `member_ranking.member_visibility` | `self_only` | No |
 | `member_ranking.top_n` | 5 | No |
 | `reports.annual_auto_generate_enabled` | ON vía la migración `20261112120000_periodic_reports_from_monthly` (aplicada en `development`, `staging` y `production` el 2026-11-12) | No |
 | `reports.quarterly_auto_generate_enabled` | ON vía la migración `20261112120000_periodic_reports_from_monthly` (aplicada en `development`, `staging` y `production` el 2026-11-12) | No |
 | `reports.periodic_freeze_grace_days` | 15 | No |
-| `reports.reminders_enabled` | ON | No |
+| `reports.reminders_enabled` | ON | Migración `20261218160000_system_config_v2` |
 | `activity_reminder_minutes_before` | 60 | No |
 | `field_payment_orders_v1` | OFF para todos (JSON array de `local_field_id`) | No |
 | `camporee_orders.expiry_days` | constante | No |
