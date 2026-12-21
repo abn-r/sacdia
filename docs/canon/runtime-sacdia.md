@@ -58,7 +58,7 @@ El runtime no se interpreta desde pantallas o CRUDs aislados, sino desde la tray
 | Autenticación | **Better Auth** `^1.6` self-hosted + JWT HS256 firmado por SACDIA | `src/better-auth/`, `src/auth/` |
 | Cache, colas y rate limit | Redis (`REDIS_URL`; Upstash recomendado), `cache-manager` + `@keyv/redis`, **BullMQ**, `@nestjs/throttler` | `src/config/*.config.ts` |
 | Admin web | Next.js `16.2.4` (App Router), React `19.2.3`, Tailwind CSS v4, shadcn/ui, TanStack Query, Zustand, next-intl, Vitest | `sacdia-admin/package.json` |
-| App móvil | Flutter (CI `3.41.6`), Dart SDK `^3.6.1`, Riverpod `^2.6`, Dio, go_router `^15.2`, easy_localization, Hive, flutter_secure_storage | `sacdia-app/pubspec.yaml`, `.github/workflows/ci.yml` |
+| App móvil | Flutter (CI `3.47.9`), Dart SDK `^3.6.1`, Riverpod `^3.4`, Dio, go_router `^18.1`, easy_localization, Hive, flutter_secure_storage | `sacdia-app/pubspec.yaml`, `.github/workflows/ci.yml` |
 | Hosting | Backend en **Render** (blueprint `sacdia-backend/render.yaml`); admin en **Vercel** | `render.yaml`; `sacdia-admin/sentry.*.config.ts` (`VERCEL_GIT_COMMIT_SHA`) |
 
 ### 3.3 Convenciones HTTP del backend

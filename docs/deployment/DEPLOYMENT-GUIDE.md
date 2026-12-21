@@ -350,7 +350,7 @@ Reglas:
 ```bash
 node --version     # 24.x (backend: engines >=24 <25; CI 24.13.1)
 pnpm --version     # 10.x (backend fija pnpm@10.29.3 en packageManager)
-flutter --version  # estable; el CI de la app usa 3.41.6
+flutter --version  # estable; el CI de la app usa 3.47.9
 ```
 
 Cuentas: Neon, Render, Vercel, Upstash (o Redis compatible con TLS), Cloudflare (R2), Firebase, Google Cloud (OAuth y Maps), Apple Developer, Resend y Sentry.

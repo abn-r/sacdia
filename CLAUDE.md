@@ -24,7 +24,7 @@ Cada carpeta runtime es un repositorio Git independiente (ignorado en el `.gitig
 - **Hosting**: backend en Render (`sacdia-backend/render.yaml`), admin en Vercel
 - **TypeScript**: Backend y panel admin
 - **Dart**: App móvil (Flutter)
-- **Toolchain**: Node 24 (`engines` del backend: `>=24 <25`; el CI del admin usa Node 22), pnpm 10, Flutter estable (el CI de la app usa 3.41.6)
+- **Toolchain**: Node 24 (`engines` del backend: `>=24 <25`; el CI del admin usa Node 22), pnpm 10, Flutter estable (el CI de la app usa 3.47.9)
 - **Git**: Conventional Commits para todos los repos
 
 ## Flujo de ramas

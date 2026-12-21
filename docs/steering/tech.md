@@ -67,7 +67,7 @@ Redis es obligatorio en producción (cache, rate limiting y BullMQ fallan al arr
 
 | Área | Dependencia |
 |---|---|
-| SDK | Flutter estable (CI `3.41.6`), Dart `^3.6.1` |
+| SDK | Flutter estable (CI `3.47.9`), Dart `^3.6.1` |
 | Estado | `flutter_riverpod ^2.6` |
 | HTTP | `dio ^5.8`, `connectivity_plus` |
 | Navegación | `go_router ^15.2` |
