@@ -91,7 +91,7 @@ for r in sacdia-backend sacdia-admin sacdia-app; do git -C "$r" checkout develop
 |---|---|---|
 | Node.js | 24.x | El backend exige `engines.node: >=24 <25` (CI `24.13.1`). El admin también funciona con Node 24 (su CI usa 22) |
 | pnpm | 10.x | `corepack enable` y deja que `packageManager` del backend fije `pnpm@10.29.3` |
-| Flutter | estable; el CI usa `3.41.6` | Dart SDK `^3.6.1`. Requiere Xcode (iOS) y Android Studio / SDK (Android) |
+| Flutter | estable; el CI usa `3.47.9` | Dart SDK `^3.6.1`. Requiere Xcode (iOS) y Android Studio / SDK (Android) |
 | Redis | cualquier 7.x local | Opcional en desarrollo (hay fallback en memoria); obligatorio en producción |
 | PostgreSQL | Neon | Pedir la cadena de conexión de la rama de desarrollo de Neon; no se usa Postgres local por defecto |
 
