@@ -98,9 +98,9 @@ La atribución territorial usa afiliaciones institucionales del mismo año, pero
 
 Denominador: matrículas anuales de sección elegibles para el año. Se hace `LEFT JOIN` con `monthly_reports` por `club_enrollment_id`, año y mes.
 
-- `expected_sections`: matrículas de sección esperadas.
+- `expected_sections`: matrículas de sección esperadas. Reportes usa el mismo criterio desde sacdia-backend #766: una sección sin inscripción activa no suma en ninguno de los dos.
 - `submitted_sections`, `draft_sections`, `generated_sections`: matrículas distintas por estado del informe.
-- `missing_sections`: matrículas sin registro mensual.
+- `missing_sections`: matrículas sin registro mensual. No cuenta los borradores ni los generados: lo «sin enviar» es `expected_sections - submitted_sections`, que es lo que usa Inicio del panel para marcar y ordenar clubes (sacdia-admin #380).
 - `coverage_pct = submitted_sections / expected_sections × 100`, redondeado a dos decimales; es `null` con denominador `0`.
 
 Si no existe un mes cerrado por defecto, no se ejecuta la consulta mensual: los cinco conteos son `0`, `coverage_pct` es `null` y `data_quality` marca `monthly_reports` como `not_applicable`. No debe interpretarse como incumplimiento.
@@ -138,6 +138,8 @@ Una actividad registrada no demuestra que se realizó ni representa asistencia.
 Las colas de asignaciones y traslados no se limitan por año; usan el scope territorial actual. Las colas de clases, especialidades y carpetas aplican las relaciones temporales descritas arriba. La calidad agregada de `queues` es `current_affiliation`.
 
 En `development` (sacdia-admin #344): Inicio V2 ya no lee `summary.queues` ni `children[].queues`; el campo sigue en la API. Cada hijo solo trae las cinco colas territoriales de las 14 bandejas, y esa cifra no coincidiría con la de «Por atender» del Inicio de ese mismo territorio. Los conteos por hijo quedan como seguimiento (ver `docs/audit/DECISIONS-PENDING.md`).
+
+`children` omite las divisiones, uniones y campos locales con `active = false` (sacdia-backend #766).
 
 ## Calidad de datos
 
@@ -179,7 +181,7 @@ El home `/dashboard` consume este agregado y, en `development` (sacdia-admin #34
 La vista es una bandeja operativa, no un briefing analítico:
 
 1. la misma pantalla sirve para global, División, Unión y Campo local;
-2. **Para atender** lista solo colas con pendientes > 0 y enlaza a destinos reales del panel (`/dashboard/requests/*`, `/dashboard/clubs/validations`, `/dashboard/clubs/evidence-folders`; la ruta vieja `/dashboard/annual-folders/evaluate` solo redirige). En `development` (sacdia-admin #344): sus cifras salen de `GET /review-queues/counts?include=oldest`, no de `summary.queues`: una fila por bandeja del sidebar que el actor puede abrir (11 filas para las 14 claves de conteo), en cuatro grupos (solicitudes, validaciones, certificados, carpetas), con la edad del pendiente más antiguo; «Atrasado» sale de `QUEUE_SLA_DAYS` (`src/lib/review-queues/timing.ts` del admin: traslados y asignaciones 14 días; especialidades, evidencias e investiduras 7) y las bandejas sin plazo solo muestran la edad. Orden: atrasadas primero, luego la de más espera, luego la mayor. Una bandeja con conteo y sin fecha (`oldest` `null`) va sin edad, después de las que sí la tienen;
+2. **Para atender** lista solo colas con pendientes > 0 y enlaza a destinos reales del panel (`/dashboard/requests/*`, `/dashboard/clubs/validations`, `/dashboard/clubs/evidence-folders`; la ruta vieja `/dashboard/annual-folders/evaluate` solo redirige). En `development` (sacdia-admin #344): sus cifras salen de `GET /review-queues/counts?include=oldest`, no de `summary.queues`: una fila por bandeja del sidebar que el actor puede abrir (10 filas para 13 de las 14 claves de conteo; `role_assignments` no tiene bandeja desde sacdia-admin #380), en cuatro grupos (solicitudes, validaciones, certificados, carpetas), con la edad del pendiente más antiguo; «Atrasado» sale de `QUEUE_SLA_DAYS` (`src/lib/review-queues/timing.ts` del admin: traslados 14 días; especialidades, evidencias e investiduras 7) y las bandejas sin plazo solo muestran la edad. Orden: atrasadas primero, luego la de más espera, luego la mayor. Una bandeja con conteo y sin fecha (`oldest` `null`) va sin edad, después de las que sí la tienen;
 3. los KPI y módulos enlazan a clubes, usuarios, reportes, inscripciones, actividades y campamentos cuando el actor tiene acceso;
 4. la jerarquía se navega con `children` (tabla territorial; clubes abren ficha). En `development` (sacdia-admin #344): cada actor ve dos campos arriba y una tabla debajo; cualquier territorio sobre el campo local, o cualquier baja de nivel, supervisa (primero el campo del territorio, luego «Por atender»), y un campo local o un coordinador en su propio alcance despachan («Por atender» primero). La tabla de territorios ordena primero a los hijos con brecha (informes del mes bajo 85 % de cobertura, o más de 10 % de clubes sin operar) y la de clubes, primero los que deben informes y luego los que no operan; ninguna tiene columna de pendientes por hijo;
 5. el año y el mes los resuelve el backend; no hay selector histórico;

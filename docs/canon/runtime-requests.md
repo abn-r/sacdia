@@ -64,7 +64,7 @@ Un futuro split `requests:create` podría separar estos concerns si emergen caso
 | Path | Método | Handler | Permiso |
 |------|--------|---------|---------|
 | `/requests/transfers` | POST | `createTransferRequest` | `requests:read` |
-| `/requests/transfers` | GET | `getTransferRequests` | `requests:read` |
+| `/requests/transfers` | GET | `getTransferRequests` (`mine=true`: solo las propias) | `requests:read` |
 | `/requests/transfers/:id` | GET | `getTransferRequest` | `requests:read` |
 | `/requests/transfers/:id/review` | PATCH/POST | `reviewTransferRequest` | `requests:review` |
 | `/requests/assignments` | POST | `createAssignmentRequest` | `requests:review` |
@@ -76,7 +76,9 @@ Un futuro split `requests:create` podría separar estos concerns si emergen caso
 
 ## 6. Admin UI
 
-Las rutas admin `/dashboard/requests/transfers` y `/dashboard/requests/assignments` usan `requests:read` como permiso de visibilidad del nav. Las acciones destructivas (aprobar/rechazar) en el UI dependen del backend para rechazar con 403 si el rol no tiene `requests:review`.
+La ruta admin `/dashboard/requests/transfers` usa `requests:read` como permiso de visibilidad del nav. Las acciones destructivas (aprobar/rechazar) en el UI dependen del backend para rechazar con 403 si el rol no tiene `requests:review`.
+
+**Asignaciones sin cliente** (sacdia-admin #380, sacdia-app #342): el panel retiró la bandeja `/dashboard/requests/assignments` y la app la quitó de Supervisión, porque ningún cliente crea esas solicitudes: el director asigna los cargos directo en Miembros. Los endpoints `/requests/assignments` siguen disponibles en el servidor.
 
 La ruta `/dashboard/requests/membership` **NO pertenece a este canon** — vive en el dominio `membership-requests` con permiso `club_members:approve` (ver `docs/features/membership-requests.md`). Está agrupada bajo la misma carpeta UI por afinidad visual, no por dominio compartido.
 

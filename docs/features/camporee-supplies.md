@@ -83,6 +83,10 @@ Emisores de club **no** incluyen deputy-director, treasurer ni counselor.
 
 Desde 2026-11-04 (fase 5 de la remediación RBAC, backend PR #615): las rutas de insumos declaran `bind` de camporee en el guard (`camporee`, `union_camporee_participant`; las que eran `active_assignment` pasan a tipo `camporee` / `union_camporee`). `GET …/supply-catalog`, `GET …/supply-plans`, `GET …/supply-reports/{kitchen,cash}` y `PATCH …/supply-plan/lines` (local y unión) responden 403 `GUARD_CLUB_SCOPE_REQUIRED` fuera del ámbito del camporee (404 `CAMPOREE_NOT_FOUND` / `CAMPOREE_UNION_CAMPOREE_NOT_FOUND` si no existe); los directores de una unión que no organiza pierden el bypass en planes de insumos; el código del guard precede a `CAMPOREE_SUPPLIES_*` en casos cross-tenant.
 
+El ajuste (`PATCH …/supply-plan/lines`) es de tipo `camporee` / `union_camporee`, no `global`: un guard `global` ignora los permisos del cargo de club y la directiva recibía 403 al ajustar su propio plan (sacdia-backend #766). El ámbito no cambia.
+
+División (`director-dia`, `assistant-dia`) solo lee: con `camporee-supplies:read` ve planes y reportes de los camporees de su territorio; crear, editar o cerrar un plan responde 403 (sacdia-backend #766).
+
 ---
 
 ## HTTP (prefijo `/api/v1`)
@@ -102,6 +106,15 @@ Rutas duales `camporees/:id` y `union-camporees/:id` salvo mark-paid.
 - `POST /camporee-supply-payments/:paymentId/mark-paid`
 
 Ver [`ENDPOINTS-LIVE-REFERENCE.md`](../api/ENDPOINTS-LIVE-REFERENCE.md) §camporee supplies.
+
+---
+
+## Plan de insumos en la app
+
+- **Saldo**: con ajustes pendientes, la app suma los folios emitidos con su signo y rotula «A pagar» o «Por reembolsar»; sin pendientes dice «Pagado» (sacdia-app #342).
+- **Producto repetido**: al elegir un producto y horario que ya está en el plan, la hoja muestra la cantidad actual y el botón dice «Actualizar cantidad».
+- **Borrador**: salir con cambios sin guardar pide confirmación, y vaciar un borrador guardado no lo vuelve a llenar.
+- **Sección visible**: los planes y reportes traen `club_type_name`, y el panel muestra de qué sección es cada plan (sacdia-backend #766, sacdia-admin #380).
 
 ---
 

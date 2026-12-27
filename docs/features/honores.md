@@ -107,9 +107,10 @@ Los honores aprobados legacy anteriores a `completion_mode` no deben seguir en `
 
 Las notificaciones generadas por validación y logros deben usar la nomenclatura visible **especialidad**:
 
-- `validation:honor_submitted` muestra “Especialidad lista para revisar”.
+- `validation:honor_submitted` muestra “Especialidad lista para revisar”. Quien la envió no recibe ese aviso aunque también revise la sección (`excludeUserId` en `sendToSectionRole`; sacdia-backend #766).
 - `validation:honor_approved` muestra “¡Tu especialidad fue aprobada!”.
 - `validation:honor_rejected` muestra “Tu especialidad necesita ajustes”.
+- Los cuerpos nombran la especialidad (sacdia-backend #766): «{Nombre} completó la especialidad «X» y espera revisión», y «La especialidad «X» ya quedó validada» o «… necesita ajustes». En la app, el aviso de resultado abre las especialidades (sacdia-app #342).
 - Los logros de especialidades deben evitar mostrar “Honor” en el cuerpo visible, aunque el evento interno siga siendo `honor.validated`.
 
 Los contratos internos se mantienen como `entity_type = "honor"` y `validation:honor_*` para no romper API, datos históricos ni filtros existentes.
@@ -237,7 +238,7 @@ Controladores: `UserHonorsController` y `UserHonorRequirementsController`.
 - `PATCH /users/:userId/honors/:honorId/requirements/progress/batch`
 - Endpoints de evidencia por requisito: upload/link/list/delete.
 
-Acceso del teléfono vinculado (backend #696): el dispositivo de un menor de 13 años trabaja sus propias especialidades (`honors:write`: inscribirse, avance de requisitos y evidencia; los tutores verificados reciben `family:evidence_uploaded` al subir evidencia). La propuesta de instructor (`member:write`) sigue denegada y la app la oculta. Sobre usuarios ajenos, `PermissionsGuard` responde 403 `GUARD_PERMISSION_DENIED`.
+Acceso del teléfono vinculado (backend #696): el dispositivo de un menor de 13 años trabaja sus propias especialidades (`honors:write`: inscribirse, avance de requisitos y evidencia; los tutores verificados reciben `family:evidence_uploaded` al subir evidencia) y la envía a revisión (`evidence:submit`), igual que el tutor que ve su perfil (sacdia-backend #766, sacdia-app #342). La propuesta de instructor (`member:write`) sigue denegada y la app la oculta. Sobre usuarios ajenos, `PermissionsGuard` responde 403 `GUARD_PERMISSION_DENIED`.
 
 ### Workflow de validacion
 
@@ -283,6 +284,17 @@ El backend bloquea el submit si:
 ## Requisitos por especialidad
 
 Cada honor puede tener requisitos en `honor_requirements`. El avance del usuario vive en `user_honor_requirement_progress`.
+
+Los textos salen del PDF enlazado en `honors.material_url`. La primera importación leyó como requisitos los renglones de respuesta vacíos de esos PDF («1. 2. 3.»); la migración `20261226150000_honor_requirements_from_pdfs` (sacdia-backend #766) rehízo 443 especialidades desde el documento. Reglas del catálogo:
+
+- numeración: requisito `n`, inciso `n*1000+k`, romano `n*1000+k*100+j`; `display_label` guarda «1», «a», «i»;
+- un grupo «elige N» (`is_choice_group`, `choice_min`) solo existe si el texto lo pide y N es menor que sus incisos;
+- las listas de términos van en `reference_text`, no como incisos;
+- los incisos van solo como filas: el texto del requisito no los repite. La migración `20261226160000_honor_requirements_repeated_sub_items` (sacdia-backend #766) quitó la repetición de 301 requisitos importados antes y devolvió a su lugar el inciso «i» de 26 listas, que salía al final. Quedan 11 con el texto completo a propósito: dicen algo que sus incisos no recogen (especialidades 30, 41, 42, 158, 178, 180, 201, 391 y 489).
+
+**Cuánto falta** se calcula igual al enviar, al revisar y en el avance (`summarizeHonorRequirements`, `src/honors/honor-requirement-progress.ts`): un grupo «elige 3 de 5» pesa 3, y un requisito con incisos se cumple por ellos, no por su propia fila. En `honor_review_packet.requirements` cada requisito va seguido de sus incisos, con `is_choice_group`, `choice_min` y `optional` (`true` = sin marcar y ya no hace falta). El panel los muestra «Sin marcar · no hace falta» y no los pide.
+
+Sin requisitos porque su documento no existe o está vacío (13): Orientación (División del Pacífico Sur), Tradición de Montaña, Arboricultura, Asistencia a los refugiados, Desarrollo rural, Intervención en crisis, Ministerio de alimentación, Tutoría, Técnico de audio, Video - DNA, Video - Avanzado - DNA, Parche de rompecabezas y La Creación. Las 2 de «Seguridad en aguas públicas» enlazan el PDF de Socorrismo y llevan esos textos.
 
 En modo `IN_APP`, la app muestra estos requisitos como checklist/arbol de trabajo. Cada requisito hoja muestra un campo de respuesta visible y no se puede marcar como completado sin texto. Las respuestas textuales viven en `user_honor_requirement_progress.text_response` y las evidencias puntuales viven en `requirement_evidence`. Cuando `validation_status` es `PENDING_REVIEW` o `APPROVED`, el checklist es de solo lectura: no se pueden editar respuestas, checks ni evidencia por requisito.
 

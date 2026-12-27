@@ -228,7 +228,7 @@ Esta guía reúne **49 flujos y familias de flujos funcionales** para explicar e
 - **Actores:** solicitante institucional y revisor autorizado.
 - **Recorrido:** crear solicitud de asignación → consultar estado/detalle → revisar → aprobar o rechazar → aplicar efectos conforme a las reglas del módulo de cargos.
 - **Decisiones y resultado:** rechazo no concede el cargo; aprobación no evita las reglas de cupo, contexto y vigencia. No es autoservicio del miembro ni la aprobación de ingreso inicial.
-- **Canales/evidencia:** **D/C**, API y bandeja administrativa documentadas; no se comprobó aquí la cobertura móvil.
+- **Canales/evidencia:** **D/C**, solo API. Ni el panel ni la app muestran estas solicitudes: ningún cliente las crea y el director asigna los cargos directo en Miembros.
 - **Para explicar:** “Pedir un cargo y recibirlo son actos diferentes; la solicitud tiene su propia revisión”. [Fuente: solicitudes institucionales](../../canon/runtime-requests.md).
 
 <a id="f19"></a>

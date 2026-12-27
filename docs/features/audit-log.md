@@ -38,11 +38,13 @@ Sobre el path sanitizado (query strings y segmentos tipo token eliminados), sin 
 - `entity_type`: primer segmento (`/api/v1/clubs/42/members` → `clubs`).
 - `entity_id`: param `id`, o el param `*Id`/`*_id` más profundo de la ruta; `-` si no hay.
 - `action`: `POST→CREATED`, `PUT/PATCH→UPDATED`, `DELETE→DELETED`.
-- `club_id`: params `clubId`/`club_id` si son enteros positivos.
+- `club_id`: params `clubId`/`club_id` si son enteros positivos. En las rutas marcadas con `clubParamIsSection` (alta de inventario, donde `:clubId` es la sección) no se toma del parámetro: lo informa el servicio, igual que en la edición y la baja de un bien (sacdia-backend #766).
 - `actor_user_id`: `request.user.user_id`; `actor_kind`: `user` o `anonymous`.
 - `result`: `succeeded` / `failed` (status del error si es `HttpException`, 500 si no).
 - `summary`: `"<METHOD> <path sanitizado>"`.
 - `request_context`: `{ method, path, status_code, duration_ms, ip, user_agent }`.
+
+Los eventos explícitos de roles y permisos, informes mensuales, cierre de año y ejecución manual de tareas escriben `summary` en español, y en `role_permissions` `changes.added` y `changes.removed` son nombres de permiso (`users:read`), no ids; `before`, `after` y `permission_ids` siguen siendo ids. Las filas anteriores no cambian (sacdia-backend #766).
 
 Las rutas `auth/login` y `auth/logout` ya no dejan esta fila genérica anónima: escriben un evento explícito atribuido (ver «Sesiones atribuidas»).
 

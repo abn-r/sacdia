@@ -122,7 +122,7 @@ Reglas de seguridad:
 
 - el owner del `userId` mantiene self-service aunque no tenga permisos globales explícitos;
 - para terceros, cuentan permisos globales (fino o fallback legacy);
-- excepción club-scoped de solo lectura: el permiso fino `family:read` en la asignación de club activa habilita la lectura del sub-recurso cuando el `userId` es miembro activo (no `pending`) de la sección activa del actor; sin fallback `users:read_detail` y nunca para `update`;
+- excepción club-scoped de solo lectura: el permiso fino `family:read` además de `users:read_detail` en esa misma asignación (club activo) habilita la lectura del sub-recurso cuando el `userId` es miembro activo (no `pending`) de la sección activa del actor; ninguno de los dos basta por separado (sacdia-backend #766) y nunca para `update`;
 - fuera de esa excepción, permisos provenientes solo de `authorization.active_assignment` no habilitan acceso transversal a recursos `user`.
 
 ### Excepción mínima de terceros en `post_registration`
@@ -420,7 +420,7 @@ El dominio separa **emisión** (directiva de club), **revisión** (liderazgo del
 
 | Permiso | Scope | Uso runtime | Roles seed |
 | --- | --- | --- | --- |
-| `field-payment-orders:read` | secciones activas del actor; LF completo para revisores; en `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin #342): unión y división leen las órdenes de su territorio por `GET /payment-orders/queue`, sin revisarlas | Listar/leer órdenes, PDF, comprobante, contexto | Directiva de club (CLUB) + liderazgo LF + admin (GLOBAL); en `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin #342): `director-union`, `assistant-union`, `director-dia`, `assistant-dia` (GLOBAL, migración `20261210121000`) |
+| `field-payment-orders:read` | secciones activas del actor; LF completo para revisores; en `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin sacdia-app #342): unión y división leen las órdenes de su territorio por `GET /payment-orders/queue`, sin revisarlas | Listar/leer órdenes, PDF, comprobante, contexto | Directiva de club (CLUB) + liderazgo LF + admin (GLOBAL); en `development` (sacdia-backend #723, sacdia-app #329, sacdia-admin sacdia-app #342): `director-union`, `assistant-union`, `director-dia`, `assistant-dia` (GLOBAL, migración `20261210121000`) |
 | `field-payment-orders:create` | sección activa | Emitir órdenes de seguro/camporee, solicitar reasignaciones | secretary, treasurer, secretary-treasurer, director (CLUB) |
 | `field-payment-orders:upload-proof` | sección activa | Subir comprobante de pago | Directiva de club |
 | `field-payment-orders:cancel` | sección activa | Cancelar orden ISSUED/PROOF_REJECTED | Directiva de club |

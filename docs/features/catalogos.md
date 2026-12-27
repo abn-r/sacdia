@@ -86,11 +86,15 @@ Los anos eclesiasticos son un catalogo particularmente critico: definen los peri
 - Cambiar `active` por `PATCH` exige el permiso de `DELETE` del recurso (p. ej. `catalogs:delete`, `unions:delete`, `honors:delete`); en tipos de club, ideales de club y años eclesiásticos además el rol `super-admin`. Sin él, 403 `ADMIN_CATALOG_STATUS_FORBIDDEN`. Enviar el mismo valor que ya está guardado (el formulario de edición lo hace) se ignora sin error.
 - Desactivar por `PATCH { active: false }` ejecuta la misma guarda de uso que `DELETE`. Con dependientes activos responde 409 con el código propio del recurso y `data: { id, count }`.
 - Reactivar un hijo de territorio bajo un padre inactivo responde 409 `ADMIN_CATALOG_PARENT_INACTIVE` (`data: { id, parent, parentId }`, con `parent` = `unions` | `local_fields` | `districts`).
-- Una iglesia con clubes activos no se desactiva: 409 `ADMIN_CHURCH_HAS_ACTIVE_CLUBS`.
+- Una iglesia con clubes activos no se desactiva: 409 `ADMIN_CHURCH_HAS_ACTIVE_CLUBS`. Tampoco cambia de distrito: 409 `ADMIN_CHURCH_MOVE_HAS_ACTIVE_CLUBS` (sacdia-backend #766).
+- Los listados `GET /api/v1/admin/...` de catálogos con nombre aceptan `?search=`, sin distinguir acentos ni mayúsculas; `ecclesiastical-years` no (no tiene nombre) (sacdia-backend #766).
+- Las categorías de finanzas, las de inventario y las maestrías nacen activas si no se envía `active` (sacdia-backend #766).
 - Un tipo de evento de camporee en uso responde 409 `ADMIN_CAMPOREE_EVENT_TYPE_IN_USE` (antes `ADMIN_CAMPOREE_EVENT_TYPE_NOT_FOUND`).
 - `POST /admin/districts` exige `local_fields:create` (antes `local_fields:update`).
 - Los listados admin de uniones y de años eclesiásticos incluyen inactivos (con `active`); los listados públicos no cambian. Las listas de territorio traen conteos de hijos activos (`active_local_fields_count`, `active_districts_count`, `active_churches_count`, `active_clubs_count`).
 - Crear, editar y desactivar medicamentos invalida su caché pública (antes no lo hacía).
+- Alergias y medicamentos están pensados para México (migración `20261226140000_health_catalogs_mexico`, sacdia-backend #766): nombres genéricos en español, comprobados contra el Cuadro Básico, y alergias locales (penicilina, sulfas, metamizol, alacrán, fresno, encino). Lo que no aplica quedó inactivo, no borrado, y lo que alguien ya tenía registrado sigue activo.
+- Cada uno de esos dos catálogos tiene una fila `is_other` («Otra» / «Otro») cuyo texto escribe la persona (`users_allergies.other_text`, `users_medicines.other_text`). Un índice único parcial impide una segunda. Desactivarla quita la opción en la app y el panel.
 
 **Fuera de la regla.** Certificaciones conserva su editor propio (`certifications:configure` / `certifications:publish`) y queda fuera de la regla de `PATCH` (sí cuenta en el resumen); el editor completo de especialidades y maestrías (formularios con material y recursos) también se conserva, sin casilla «Activo».
 
