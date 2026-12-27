@@ -471,11 +471,10 @@ export class UpdateUserDto {
 ```typescript
 export class UpdateUserAllergiesDto {
   @IsArray()
-  @ArrayUnique()
-  @Type(() => Number)
-  @IsInt({ each: true })
-  @Min(1, { each: true })
-  allergy_ids: number[];
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => AllergyEntryDto)
+  allergies: AllergyEntryDto[]; // { id, severity: 'leve' | 'media' | 'alta', other_text? }
 }
 ```
 
@@ -653,12 +652,14 @@ Reglas:
 - Son sub-recursos sensibles `user`, no recursos health globales.
 - Deben usar `@AuthorizationResource({ type: 'user', ownerParam: 'userId' })`.
 - Owner-or-global: ownership sobre `userId` habilita self-service; para terceros, lectura acepta `health:read` o fallback legacy `users:read_detail`, y escritura acepta `health:update` o fallback legacy `users:update`.
-- Club-scoped read: `health:read` en la asignación de club activa permite leer la salud de un miembro activo de la sección activa del actor (sin fallback legacy; escritura sigue requiriendo permiso global).
+- Club-scoped read: `health:read` en la asignación de club activa, además de `users:read_detail` en esa misma asignación (sacdia-backend #766), permite leer la salud de un miembro activo de la sección activa del actor (sin fallback legacy; escritura sigue requiriendo permiso global).
 - Permisos de club provenientes solo de `active_assignment` no habilitan acceso a health de terceros.
 - Responden con envelope `{ status: 'success', data: [...] }`.
 - `GET` devuelve una lista plana de selecciones activas:
-  - alergias: `{ allergy_id, name }`
-  - enfermedades: `{ disease_id, name }`
+  - alergias: `{ allergy_id, name, other_text, severity }`
+  - enfermedades: `{ disease_id, name, since_year }`
+  - medicamentos: `{ medicine_id, name, other_text, dose }`
+- Entrada «Otra» / «Otro» (`is_other: true` en `GET /catalogs/allergies|medicines`; una por catálogo, al final de la lista; sacdia-backend #766): la persona escribe lo que falta en el catálogo. En el `PUT` esa entrada lleva `other_text` (hasta 120 caracteres; varias van separadas por comas) y en el `GET` ese texto llega como `name`. Sin texto responde 400 `USER_HEALTH_OTHER_TEXT_REQUIRED`; un cliente que manda solo el `id` de una entrada ya activa conserva el texto guardado. En las demás entradas `other_text` se ignora.
 - Si el usuario existe sin selecciones activas, la respuesta es `200` con `data: []`.
 - `PUT` reemplaza el conjunto activo completo.
 - `DELETE` por item existe en runtime y desactiva logicamente una seleccion puntual (`active=false`) sin inventar un recurso nuevo.

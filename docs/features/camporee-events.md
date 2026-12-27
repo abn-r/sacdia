@@ -53,7 +53,7 @@ La separación template ↔ instancia evita que ajustes específicos de un campo
   - `PUT /api/v1/camporee-events/:eventId/staff-assignments`
   - `PUT /api/v1/camporee-events/:eventId/schedule-blocks`
   - `DELETE /api/v1/camporee-events/:eventId`
-- El roster de jueces expone email/notas en sus listados y permite actualización o soft-deactivate por UUID con scope del camporee:
+- El roster de jueces expone email/notas en sus listados y permite actualización o soft-deactivate por UUID con scope del camporee. Cada juez trae `full_name` además de `name` (solo el primer nombre); el panel muestra `full_name` (sacdia-backend #766):
   - `PATCH /api/v1/camporee-judges/:judgeId`
   - `DELETE /api/v1/camporee-judges/:judgeId`
 - App móvil: el detalle de Camporí consume `GET /api/v1/local-camporees/:camporeeId/events/preview`. La pestaña Eventos muestra sólo actividades con puntuación (`scoring_enabled`, o `event_type.code=scoring` si el preview omite el flag): icono, nombre y puntaje total. La pestaña Agenda muestra todos los tipos en orden cronológico (día/hora). Al abrir un evento, antes de la liberación de agenda se omite horario/sede/bloques, y después se muestra el detalle con día/hora/sede y bloques segmentados si existen.
@@ -280,7 +280,7 @@ Tablas agregadas:
 - `camporee_event_template_rubrics` — criterios puntuables reutilizables del template.
 - `camporee_event_rubrics` — criterios puntuables del evento.
 - `camporee_judges` — roster de jueces por camporee local o de unión.
-- `camporee_event_judge_assignments` — asignación por evento/sección con rol `primary` o `assistant`; máximo un `primary` activo por evento/sección.
+- `camporee_event_judge_assignments` — asignación por evento/sección con rol `primary` o `assistant`; máximo un `primary` activo por evento/sección, y nunca alguien de esa misma sección (sacdia-backend #766).
 - `camporee_event_score_submissions` y `camporee_event_score_submission_items` — carga auditable de puntajes.
 - `camporee_event_section_results` — resultado oficial activo por evento/sección.
 
@@ -399,7 +399,7 @@ Nuevos permisos:
 Mapeo vigente (seed `role-permissions.seed.sql`, verificado 2026-11-13):
 
 - Roles de club (`director`, `deputy-director`, `secretary`, `secretary-treasurer`, `treasurer`, `counselor`): solo `camporee_events:read` (lectura; no crean ni editan eventos, templates ni personal).
-- Director y asistente de campo local, de unión y de división (`director-lf`/`assistant-lf`, `director-union`/`assistant-union`, `director-dia`/`assistant-dia`): read + create + update + delete, acotados por territorio (campo local, unión, división) vía el guard.
+- Director y asistente de campo local, de unión y de división (`director-lf`/`assistant-lf`, `director-union`/`assistant-union`, `director-dia`/`assistant-dia`): read + create + update + delete, acotados por territorio (campo local, unión, división) vía el guard. La División, aun con esos permisos, solo lee (sacdia-backend #766; ver [camporees.md](camporees.md)).
 - Administradores de plataforma (admin, super-admin): según el catálogo de permisos globales.
 
 ## UI Admin (sacdia-admin)
@@ -429,6 +429,7 @@ Tab "Eventos" en `/dashboard/campamentos/[id]` para camporee local y en
 - Lista de instancias con orden drag-handle (display_order).
 - Botones: "Agregar desde template" (picker), "Crear personalizado" (form modal/page).
 - Acciones por fila: editar (form prellenado), eliminar, reordenar.
+- **Quién abre el formulario de evento en el panel**: solo el territorio que organiza el camporee (o quien tiene `camporees.manage_territory`). División, una cuenta sin territorio y un Campo Local ante un camporee de Unión vuelven al camporee, también si entran por la URL (sacdia-admin #380).
 - El formulario de evento permite seleccionar tipo de evento, un líder de agenda (usuario o nombre externo), bloques de horario opcionales con asignaciones a secciones inscritas y especialidades de preparación del catálogo. El alta siempre queda `programado`; publicar pide un responsable del roster de personal, distinto del líder de agenda. El admin carga ese roster en la pestaña «Personal» y lo asigna al evento desde el formulario (ver «Personal del camporee»).
 - Las rutas dedicadas de creación/edición existen para ambos scopes:
   `/dashboard/campamentos/[id]/events/new`,

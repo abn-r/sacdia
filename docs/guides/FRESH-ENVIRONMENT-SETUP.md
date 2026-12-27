@@ -179,11 +179,11 @@ El sistema arranca sin ellos. Cada módulo concreto queda vacío o lanza 404 has
 |---|---|---|---|---|
 | `classes` | Trayectoria formativa (Amigo…Guía, Aventureros, GM). `active` sin default: obligatorio enviarlo | **Solo** `pnpm import:legacy-catalogs` (respaldos SQL fuera del repo) o alta manual. `seed.ts` solo crea una clase GM de prueba | Post-registro paso 3 no resuelve clase. `core.ts` lanza "No active classes found" | `/dashboard/catalogs/classes` CRUD + prerequisitos |
 | `class_modules`, `class_sections` | Requisitos por clase | `docs/working/seed-{conquistadores,aventureros,guia-mayor}-modules-sections.sql` (hardcodean `class_id` 7-12: dependen del orden de inserción de clases) | Progreso de clase vacío, investidura sin requisitos | `/dashboard/catalogs/class-modules`, `/class-sections` |
-| `honors_categories`, `honors`, `honor_club_types`, `honor_requirements` | Especialidades | `import:legacy-catalogs` + `prisma/seeds/honor-requirements.seed.ts` (lee `docs/working/honors-especialidades/`) + `scripts/import-adventurer-specialties.ts` | Módulo de especialidades vacío | Categorías y especialidades CRUD. **Requisitos sin UI** |
+| `honors_categories`, `honors`, `honor_club_types`, `honor_requirements` | Especialidades | `import:legacy-catalogs` + `prisma/seeds/honor-requirements.seed.ts` (lee `docs/working/honors-especialidades/` y repone los textos de los PDF; obligatorio en una base nueva, las migraciones `20261226150000_honor_requirements_from_pdfs` y `20261226160000_honor_requirements_repeated_sub_items` corren antes de que existan las especialidades) + `scripts/import-adventurer-specialties.ts` | Módulo de especialidades vacío | Categorías y especialidades CRUD. **Requisitos sin UI** |
 | `master_honors` + reglas | Maestrías | `import:legacy-catalogs` + `pnpm import:master-honor-rules -- --file` | Maestrías vacías | `/dashboard/catalogs/master-honors` |
 | `certifications` + versiones/módulos | Certificaciones GM | `prisma/seeds/certifications/basic-pathfinder-staff-training.seed.ts` (también lo ejecuta `core.ts`) | Módulo vacío | `/dashboard/catalogs/certifications` CRUD; la versión nace `DRAFT` y hay que publicarla |
 | `achievement_categories`, `achievements` | Logros | `prisma/seeds/achievements.seed.ts` | Sin logros | `/dashboard/configuration/achievements` CRUD |
-| `finances_categories`, `inventory_categories`, `resource_categories`, `activity_types`, `club_ideals`, `allergies`, `diseases`, `medicines` | Catálogos de referencia | `import:legacy-catalogs` (parcial), `inventory-categories.sql`, resto manual | Formularios con combos vacíos | CRUD en Catálogos |
+| `finances_categories`, `inventory_categories`, `resource_categories`, `activity_types`, `club_ideals`, `allergies`, `diseases`, `medicines` | Catálogos de referencia | `import:legacy-catalogs` (parcial), `inventory-categories.sql`, la migración `20261226140000_health_catalogs_mexico` completa `allergies` y `medicines`, resto manual | Formularios con combos vacíos | CRUD en Catálogos |
 | `system_config` | Parámetros operativos | `system-config.seed.sql` (5 llaves) + Capa 0 | Ninguna llave es obligatoria: todas tienen default en código. Pero `/dashboard/configuration/variables` es **solo edición**: una llave no sembrada no se puede crear desde la UI | `/dashboard/configuration/variables` |
 | `role_slot_limits` | Cupos por rol de club | `role-slot-limits.seed.sql` | Fallback canónico en código (`clubs.service.ts`) | **Sin UI** |
 | `MaterialCategory` | Categorías de materiales | Capa 0 | — | `/dashboard/materials/categories` |
@@ -255,7 +255,7 @@ Datos operativos. Los crea el club o la persona al usar el sistema. Se listan pa
 |---|---|---|---|---|---|
 | 4.1 | Club con sus secciones | `clubs`, `club_sections` | admin o director-lf | `/dashboard/clubs/new` o `/clubs/import` | Campo, distrito, iglesia, `club_types`, año actual por fechas, Google Maps (coordenadas NOT NULL). Se crea una `club_sections` por cada tipo activo; GM forzado |
 | 4.2 | Inscripción anual del club | `club_enrollments` (1 por sección × año) | director de club (app) | **Sin UI admin.** Endpoint `POST /clubs/:c/sections/:s/enrollments` | Año actual. Define directiva, cuota, horario |
-| 4.3 | Directiva del club | `club_role_assignments` | director-lf aprueba / app | `/dashboard/requests/assignments` | Roles CLUB, `role_slot_limits` |
+| 4.3 | Directiva del club | `club_role_assignments` | director del club, en Miembros de la app | Sin pantalla en el panel (la bandeja «Asignaciones» se retiró) | Roles CLUB, `role_slot_limits` |
 | 4.4 | Registro de persona + post-registro (país, unión, campo, club, clase) | `users`, `users_pr`, `club_role_assignments`, `enrollments` | la persona (app) | app móvil; admin aprueba membresía en `/dashboard/requests/membership` | Capa 1 completa, `classes` activas para el tipo de club, `club_sections` activa |
 | 4.5 | Unidades y miembros | `units`, `unit_members` | director / consejero (app) | app | Sección con miembros |
 | 4.6 | Actividades, finanzas, inventario, reportes mensuales, evidencias, especialidades, carpeta anual | tablas operativas | club | app + admin de supervisión | Catálogos de Capa 2 y config de Capa 3 |
@@ -337,7 +337,7 @@ Más una pantalla **Estado de configuración** que recorra las capas 1 a 3 y mar
 | `prisma/seeds/system-config.seed.sql`, `role-slot-limits.seed.sql` | 2 | psql idempotente |
 | `pnpm import:legacy-catalogs` | 1–2 | Lee respaldos SQL de `~/Downloads/Sacdia/Respaldos` (fuera del repo). Único camino para geografía, clases, honors en bloque |
 | `docs/working/seed-*-modules-sections.sql` | 2 | Hardcodean `class_id` 7-12 |
-| `prisma/seeds/honor-requirements.seed.ts`, `honor-requirements-rescan.seed.ts` | 2 | Leen `docs/working/honors-especialidades/` |
+| `prisma/seeds/honor-requirements.seed.ts`, `honor-requirements-rescan.seed.ts` | 2 | Leen `docs/working/honors-especialidades/` y terminan reponiendo los textos de los PDF (`honor-requirements-pdf-rebuild.ts`) |
 | `scripts/import-adventurer-specialties.ts` | 2 | Lee `docs/working/aventureros-especialidades/` |
 | `pnpm import:master-honor-rules -- --file` | 2 | |
 | `prisma/seeds/achievements.seed.ts` | 2 | upsert |

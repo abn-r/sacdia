@@ -122,7 +122,7 @@ Reglas de seguridad:
 
 - el owner del `userId` mantiene self-service aunque no tenga permisos globales explícitos;
 - para terceros, cuentan permisos globales (fino o fallback legacy);
-- excepción club-scoped de solo lectura: el permiso fino `family:read` en la asignación de club activa habilita la lectura del sub-recurso cuando el `userId` es miembro activo (no `pending`) de la sección activa del actor; sin fallback `users:read_detail` y nunca para `update`;
+- excepción club-scoped de solo lectura: el permiso fino `family:read` además de `users:read_detail` en esa misma asignación (club activo) habilita la lectura del sub-recurso cuando el `userId` es miembro activo (no `pending`) de la sección activa del actor; ninguno de los dos basta por separado (sacdia-backend #766) y nunca para `update`;
 - fuera de esa excepción, permisos provenientes solo de `authorization.active_assignment` no habilitan acceso transversal a recursos `user`.
 
 ### Excepción mínima de terceros en `post_registration`

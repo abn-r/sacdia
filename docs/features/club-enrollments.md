@@ -20,7 +20,7 @@ Controllers con `JwtAuthGuard` + `PermissionsGuard`.
 |---|---|---|---|
 | POST | `/clubs/:clubId/sections/:sectionId/enrollments` | `club_instances:create` | `club_section` |
 | GET | `/clubs/:clubId/sections/:sectionId/enrollments` | `club_instances:read` | `club_section` |
-| GET | `/clubs/:clubId/sections/:sectionId/enrollments/current` | `club_instances:read` | `club_section` |
+| GET | `/clubs/:clubId/sections/:sectionId/enrollments/current` | `club_instances:read` o `reports:read` (sacdia-backend #766) | `club_section` |
 | PATCH | `/clubs/:clubId/sections/:sectionId/enrollments/:enrollmentId` | `club_instances:update` | `club_section` |
 | GET | `/club-enrollments/validation/queue` | `club_enrollments:validate` | `global` |
 | POST | `/club-enrollments/:enrollmentId/approve` | `club_enrollments:validate` | `global` |

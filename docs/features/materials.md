@@ -34,20 +34,20 @@ Submódulos: `catalog`, `categories`, `config`, `inventory`, `orders`, `receipts
 | PATCH / DELETE | `/materials/inventory/:id` (DELETE = `active=false`) | `materiales:manage-inventory` | Solo modo `operate` sobre el campo del producto |
 | POST | `/materials/inventory/:id/stock` (sumar, restar o fijar existencias) | `materiales:manage-inventory` | Solo modo `operate` |
 | PATCH | `/materials/inventory/:id/variants/:variantId` (stock por variante) | `materiales:manage-inventory` | Solo modo `operate`; el panel usa la ruta de `stock` |
-| POST | `/materials/orders` | `materiales:create` | App (club) |
-| GET | `/materials/orders/history` (solo pedidos propios) | `materiales:read` | App (club) |
-| GET | `/materials/orders` (colas, filtros y orden) | `materiales:read` | Club (propios) y panel (por alcance) |
+| POST | `/materials/orders` | `materiales:create` | App (club); `bind: club_section`: solo para una sección de su club (sacdia-backend #766) |
+| GET | `/materials/orders/history` (propios y de su sección) | `materiales:read` | App (club) |
+| GET | `/materials/orders` (colas, filtros y orden) | `materiales:read` | Club (propios y de su sección) y panel (por alcance) |
 | GET | `/materials/orders/counts` | `materiales:read` | Panel; `bind: local_field` opcional |
-| GET | `/materials/orders/:folio` | `materiales:read` | Club (propio) y panel (por alcance) |
+| GET | `/materials/orders/:folio` | `materiales:read` | Club (propio o de su sección) y panel (por alcance) |
 | PATCH | `/materials/orders/:folio/lines` (en lote) y `/lines/:lineId` | `materiales:approve` | Solo modo `operate` |
 | POST | `/materials/orders/:folio/approve` | `materiales:approve` | Solo modo `operate` |
-| POST | `/materials/orders/:folio/cancel` | `materiales:read` (el servicio decide, ver reglas) | Club (su `en_revision`) y modo `operate` |
+| POST | `/materials/orders/:folio/cancel` | `materiales:read` (el servicio decide, ver reglas) | Club (quien lo creó, `en_revision`) y modo `operate` |
 | POST | `/materials/orders/:folio/deliver` | `materiales:deliver` | Solo modo `operate` |
 | POST | `/materials/orders/:folio/refund-done` | `materiales:approve` | Solo modo `operate` |
-| POST | `/materials/receipts/:folio` (multipart) | `materiales:upload-receipt` | App (club, quien creó el pedido) |
+| POST | `/materials/receipts/:folio` (multipart) | `materiales:upload-receipt` | App (club): quien creó el pedido, o la tesorería de su sección |
 | POST | `/materials/receipts/:folio/approve` | `materiales:validate-receipt` | Solo modo `operate` |
 | POST | `/materials/receipts/:folio/reject` | `materiales:validate-receipt` | Solo modo `operate` |
-| GET | `/materials/receipts/:folio` (URLs firmadas) | `materiales:read` | Club (propio) y panel (por alcance) |
+| GET | `/materials/receipts/:folio` (URLs firmadas) | `materiales:read` | Club (propio o de su sección) y panel (por alcance) |
 
 Contrato completo de parámetros, respuestas y códigos de error en [ENDPOINTS-LIVE-REFERENCE.md](../api/ENDPOINTS-LIVE-REFERENCE.md).
 
@@ -84,6 +84,8 @@ Contrato completo de parámetros, respuestas y códigos de error en [ENDPOINTS-L
 
 El permiso sigue siendo necesario (lo exige el guard), pero **no basta**: `admin` y `assistant-admin` conservan los ocho permisos `materiales:*` por comodín y, si están anclados a una unión o división, el resolver los deja en lectura. Por eso el panel nunca deduce «puede operar» del permiso: usa `viewer.can_operate` de la API (`GET /materials/orders/counts`, `GET /materials/orders/:folio`, `GET /materials/inventory`) y `viewer.can_configure` de `GET /materials/collection`. Las reglas de acceso (`assertCanRead`, `assertCanOperate`):
 
+- **La directiva ve los pedidos de su sección** (sacdia-backend #766, sacdia-app #342): en modo `club`, además de los propios, se leen los de la sección de la asignación activa cuando ese mismo cargo concede `materiales:read` (`materialsSectionOf`). Un permiso que venga de otro lado (rol global o concesión directa) no abre los pedidos de una sección donde la persona es solo miembro. Cancelar sigue siendo solo de quien creó el pedido (403 `order_access_denied`).
+- **La tesorería paga los pedidos de su sección** (sacdia-backend #766, sacdia-app #342): `treasurer` y `secretary-treasurer` suben el comprobante de cualquier pedido de la sección de su asignación activa (`materialsPayableSectionOf`, `SECTION_TREASURY_ROLES`); el resto de la directiva, solo el de los suyos (403 `order_access_denied`). La app lo lee como la capacidad `materials.pay_section_orders`. La migración `20261226120000_materials_treasurer_payments` da a `treasurer` `materiales:read` y `materiales:upload-receipt`; no `materiales:create`: no hace pedidos.
 - Leer un pedido fuera del alcance responde 404 `order_not_found` (nunca se revela que existe).
 - Escribir como `supervise` responde 403 `MATERIALS_SUPERVISE_ONLY`; escribir sobre el pedido de otro campo siendo `operate`, 404.
 - `PATCH /materials/config` sin campo resoluble de quien supervisa responde 400 `local_field_id_required` antes del 403.
@@ -163,10 +165,11 @@ El panel de inventario (`/dashboard/inventory`) deja de ser un selector de club 
 | `/home/materials/summary` | redirige a `/home/materials/cart` |
 | `/home/materials/history` | redirige a `/home/materials` |
 
-**Pedidos (`OrderHistoryView`)**: `GET /materials/orders/history`. Los pedidos se agrupan (`groupOrders`, más nuevo primero en cada grupo) en «Por atender», «En curso», «Entregados» y «Cancelados»; un grupo vacío no se dibuja.
-- «Por atender»: pedidos `aprobada` a los que el club debe responder: sin comprobante (pagar) o con el último comprobante `rechazado` (subir otro).
+**Pedidos (`OrderHistoryView`)**: `GET /materials/orders/history` (hasta 100): los propios y los de la sección activa. Los pedidos se agrupan (`groupOrders`, más nuevo primero en cada grupo) en «Por atender», «En curso», «Entregados» y «Cancelados»; un grupo vacío no se dibuja.
+- Un pedido que hizo otra persona dice «Lo pidió {nombre}», no entra en «Por atender» (salvo para la tesorería, que lo paga) y su estado se lee sin pedir una acción («Aprobado: falta pagar», no «Pagar $total»). La app compara `created_by` con el usuario de la sesión (`Order.isMadeBy`) (sacdia-app #342).
+- «Por atender»: pedidos propios `aprobada` a los que hay que responder: sin comprobante (pagar) o con el último comprobante `rechazado` (subir otro).
 - «En curso»: `en_revision`, `pagada`, y `aprobada` con comprobante pendiente o aprobado (esperando al campo local).
-- Cada fila muestra miniaturas apiladas, icono y texto de estado, el folio completo en monoespaciada y el monto. Pie fijo «Nuevo pedido» (`SacFrostedFooter`). Estados de esqueleto, vacío y error con reintento; *pull-to-refresh*.
+- Cada fila muestra miniaturas apiladas, icono y texto de estado, el folio completo en monoespaciada y el monto. Pie fijo «Nuevo pedido» (`SacFrostedFooter`), solo con `materiales:create` (pantalla `app-materials-new`: catálogo y carrito). Estados de esqueleto, vacío y error con reintento; *pull-to-refresh*.
 
 **Catálogo (`CatalogView`)**: búsqueda, filtro por programa (tipo de club), filtro por categoría, paginación con «Cargar más» e icono de carrito. Tocar un producto abre `ProductSizesSheet`:
 - Productos con variante: un paso de cantidad por talla o color. Muestra «Quedan N» (en color de advertencia con 3 o menos, `kLowStockThreshold = 3`) y «Agotada» sin selector cuando el stock es 0. Productos sin variante: un solo selector de piezas.
@@ -179,8 +182,8 @@ El panel de inventario (`/dashboard/inventory`) deja de ser un selector de club 
 - Arriba, `SacStatePanel` con el estado actual y «Paso N de 4». Al tocarlo se abre `showSacStatesSheet` con los 4 pasos: En revisión, Aprobado: falta pagar, Pagado: lo preparan y Entregado. Un pedido cancelado no tiene número de paso.
 - Si el último comprobante fue rechazado, el panel pasa a «Comprobante rechazado» y se cita el `reject_reason` del revisor bajo el título «Motivo del campo local».
 - Secciones: productos (cantidad × precio), totales (productos, entrega con «Sin costo» si es 0, total) y comprobantes, cuando hay.
-- Una sola acción fija abajo según el estado: «Pagar $total» (pedido `aprobada` sin comprobante) o «Subir otro comprobante» (último comprobante rechazado). En los demás estados no hay acción.
-- El menú ⋯ ofrece copiar el folio y, solo con el pedido `en_revision`, «Cancelar pedido» (último, en rojo), que pide un motivo obligatorio (`POST /materials/orders/:folio/cancel`). La app no ofrece cancelar `aprobada` ni `pagada`, aunque el backend lo permita a quien tiene `materiales:approve`.
+- Una sola acción fija abajo según el estado: «Pagar $total» (pedido `aprobada` sin comprobante) o «Subir otro comprobante» (último comprobante rechazado), y solo para quien hizo el pedido o la tesorería de la sección. En los demás estados no hay acción. Al resto de la directiva el panel le dice quién tiene que pagar o subir el comprobante.
+- El menú ⋯ ofrece copiar el folio y, solo a quien lo hizo y con el pedido `en_revision`, «Cancelar pedido» (último, en rojo), que pide un motivo obligatorio (`POST /materials/orders/:folio/cancel`). La app no ofrece cancelar `aprobada` ni `pagada`, aunque el backend lo permita a quien tiene `materiales:approve`.
 - Los comprobantes ya guardados con un nombre generado (`image_picker_*`, `scaled_*`, un UUID suelto o vacío) se muestran como «Comprobante» o «Comprobante N» (`materials.receipts.default_name`, `receiptDisplayName`). Los nombres reales se muestran tal cual.
 
 **Pago (`PaymentSheet`)**: hoja con el monto en grande, banco, CLABE, beneficiario y concepto (el folio), tomados del snapshot de datos bancarios que el backend copia al aprobar. Las filas de CLABE, beneficiario y concepto tienen botón de copiar de 44 pt; al copiar, el icono cambia a una marca durante 1.5 s dentro de la fila (sin animación con movimiento reducido) y los lectores de pantalla reciben «Copiado: …» como región viva. No se usa un *snackbar* porque quedaba detrás de la hoja (#269). «Ya pagué · subir comprobante» cierra la hoja y abre la pantalla de comprobante.
@@ -195,7 +198,7 @@ El panel de inventario (`/dashboard/inventory`) deja de ser un selector de club 
 
 ## Relacion con otros dominios
 
-- `GET /api/v1/payment-obligations/pending` incluye pedidos de materiales (ver [ordenes-de-pago.md](ordenes-de-pago.md)).
+- `GET /api/v1/payment-obligations/pending` incluye pedidos de materiales; con el pedido `aprobada`, el último comprobante decide: ninguno `PAYMENT_DUE`, pendiente `UNDER_REVIEW`, rechazado `PROOF_REJECTED` (sacdia-backend #766) (ver [ordenes-de-pago.md](ordenes-de-pago.md)).
 - La cuenta de cobro de Materiales es la de las instrucciones de pago del Campo Local de Órdenes de pago (ver «Una cuenta de cobro por campo»).
 - El inventario de los clubes (territorio y panel) vive en [inventario.md](inventario.md); no tiene relación con las existencias de este catálogo.
 

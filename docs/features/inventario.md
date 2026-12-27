@@ -113,7 +113,7 @@ Los roles territoriales **solo leen** el inventario de los clubes. La escritura 
 
 ### Dos modelos de lectura para el panel
 
-Ambos usan `inventory:read`, responden con el sobre `{ status, data }`, y devuelven 403 `INVENTORY_TERRITORY_REQUIRED` a un rol de club (sin territorio) y 403 `ADMIN_USER_SCOPE_MISSING` a un `admin` sin ancla.
+Ambos usan `inventory:read`, responden con el sobre `{ status, data }`, y devuelven 403 `INVENTORY_TERRITORY_REQUIRED` a un rol de club (sin territorio) y 403 `ADMIN_USER_SCOPE_MISSING` a un `admin` sin ancla. El panel trata los dos igual: «Tu cuenta no tiene un territorio asignado» (sacdia-admin #380); pasa, por ejemplo, con un coordinador que recibió `inventory:read` como permiso suelto.
 
 - **`GET /inventory/summary?local_field_id=`** (recurso `global`, `bind: local_field` opcional): una fila por club activo con al menos una sección activa, sin paginar y con un número fijo de consultas. Cada club trae `local_field`, `sections`, `items`, `pieces`, `regular`, `bad`, `value_estimated`, `last_change_at` y `attention`; arriba, `totals` (`clubs`, `attention_clubs`, `bad_items`) y `viewer` (`multi_field`, `can_create`, `can_delete`).
 - **`GET /inventory/clubs/:clubId/overview`** (recurso `club`): el inventario completo del club, por sección, con los artículos activos en la forma de la lista por sección más `last_change_at`, `counts` por sección, `summary` y `viewer` (`can_create`, `can_update`, `can_delete`). Las secciones sin artículos aparecen con ceros; club inexistente, 404 `CLUB_NOT_FOUND`.

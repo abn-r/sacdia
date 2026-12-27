@@ -21,7 +21,7 @@ Las capabilities viven en `sacdia-backend/src/common/authorization/capabilities.
 | `folders.view` | territorio `all`, `division`, `union` o `local_field` **y** el permiso `annual_folders:read` o `annual_folders:evaluate` (en `development`: sacdia-backend #747, sacdia-app #335, sacdia-admin #359) | Ver las carpetas anuales (solo lectura): cola, carpeta y apartado |
 | `folders.evaluate` | territorio `all`, `union` o `local_field` **y** el permiso `annual_folders:evaluate` (División solo tiene `annual_folders:read`, así que ya no la tiene) | Validar, rechazar, reabrir, cerrar y escribir notas en las carpetas anuales |
 | `folders.confirm_union` | rol de Unión | Confirmación de Unión sobre un apartado |
-| `requests.review_territory` | `super-admin`/`admin` o rol de Campo Local, Unión o División, con territorio `all`, `division`, `union` o `local_field` | Traslados y asignaciones |
+| `requests.review_territory` | `super-admin`/`admin` o rol de Campo Local, Unión o División, con territorio `all`, `division`, `union` o `local_field` | Traslados |
 | `analytics.operations_dashboard` | lo mismo que `requests.review_territory`, o rol de coordinación | Operación |
 | `clubs.view_territory` | lo mismo que `requests.review_territory` | Clubes |
 | `reports.view_territory` | rol de Unión con `union_id`, o rol de División con `division_id` | Informes mensuales |
@@ -47,6 +47,7 @@ Es la cuarta persona sin club de la app, junto a pastor, coordinación y solo tu
 - **Con club visible**: la persona es la de club y «Supervisión» es una pestaña extra (rama 5 del shell, `/supervision`), visible con `supervision.app_view`.
 - **Precedencia del inicio sin club**: supervisión, luego coordinación, luego pastor. Un tutor conserva «Mi familia» desde el perfil. Mientras se actúa por un dependiente (`X-Acting-For`) la persona de supervisión no aplica.
 - **Rutas permitidas** (`lib/core/config/supervision_route_access.dart`, `isSupervisionAllowedPath`): inicio, perfil, ficha médica, bandeja de avisos, `/access-denied`, todo `/supervision` y todo `/family`. Con `coordination.hub_view` se suman las rutas de coordinación; con `investiture.authorize_requests`, las de autorizaciones. El resto redirige al inicio. Ver [coordinacion.md](coordinacion.md).
+- **Perfil sin club** (app #342): mismas entradas ocultas que en coordinación (ver [coordinacion.md](coordinacion.md)).
 - **Territorio sin configurar** (`territory.level == 'unconfigured'`): el hub muestra solo «Territorio sin configurar» con «Comprobar de nuevo» (`refreshAuthorization`); no pide conteos ni muestra funciones, y cualquier ruta bajo `/supervision/` vuelve al hub (`unconfiguredSupervisionRedirect`).
 - **Sin conexión** (app #294 y #295): la cuenta entra a su inicio de supervisión con las capacidades y el territorio guardados en la última respuesta de `/auth/me`, así que la línea de contexto sigue mostrando el nombre de su unión o división. Los conteos del hub dicen «No se pudieron cargar los pendientes» con «Reintentar», y las decisiones quedan bloqueadas hasta que el servidor responda (ver [rbac.md](rbac.md), «Stale offline» y «Arranque sin red»).
 
@@ -87,7 +88,7 @@ Rutas de la app en `lib/core/config/route_names.dart`; cada ruta lleva una panta
 | 1 | Inscripciones de club | `/supervision/enrollments` | `club_enrollments.validate` |
 | 2 | Carpetas anuales | `/supervision/folders`, `/supervision/folders/:folderId`, `/supervision/folders/:folderId/sections/:sectionId` (app #289) | `folders.view` (ver); `folders.evaluate` y `folders.confirm_union` para actuar |
 | 3 | Camporees de unión: aprobaciones | `/supervision/union-camporees`, `/:camporeeId/approvals` | `union_camporees.approve_registrations` |
-| 4 | Traslados y asignaciones | `/supervision/requests` | `requests.review_territory` |
+| 4 | Traslados | `/supervision/requests` | `requests.review_territory` |
 | 5 | Operación | `/supervision/operations` | `analytics.operations_dashboard` |
 | 6 | Clubes | `/supervision/clubs`, `/supervision/clubs/:clubId` | `clubs.view_territory` |
 | 7 | Informes mensuales | `/supervision/reports` | `reports.view_territory` |
@@ -117,12 +118,13 @@ Lista de camporees de unión activos del territorio y, por camporee, las pendien
 - Endpoints: `GET /camporees/union`, `GET /camporees/union/:camporeeId`, `GET /camporees/union/:camporeeId/pending`, `GET /camporees/union/:camporeeId/clubs?status=pending_approval`, `PATCH /camporees/union/:camporeeId/clubs/:camporeeClubId/(approve|reject)`, `PATCH /camporees/union/:camporeeId/members/:camporeeMemberId/(approve|reject)`, `PATCH /camporees/payments/:paymentId/(approve|reject)`.
 - **Solo Unión** (y `super-admin`): las rutas de decisión exigen `attendance:approve_late`, que los roles de División no tienen (403 `GUARD_PERMISSION_DENIED`), y el hub no ofrece la entrada sin `union_camporees.approve_registrations`. Ver [aprobaciones-camporees.md](aprobaciones-camporees.md).
 
-### 4. Traslados y asignaciones de rol
+### 4. Traslados
 
 Lista por tipo y estado, y revisión (aprobar o rechazar con comentario opcional).
 
-- Endpoints: `GET /requests/transfers`, `GET /requests/assignments` (filtro `status`), `POST /requests/transfers/:requestId/review`, `POST /requests/assignments/:requestId/review` con cuerpo `{ action: "approved" | "rejected", comment? }`. Contrato en [runtime-requests.md](../canon/runtime-requests.md).
-- Los traslados se recortan por la sección de destino; las asignaciones, por su sección.
+- Endpoints: `GET /requests/transfers` (filtro `status`) y `POST /requests/transfers/:requestId/review` con cuerpo `{ action: "approved" | "rejected", comment? }`. Contrato en [runtime-requests.md](../canon/runtime-requests.md).
+- Los traslados se recortan por la sección de destino.
+- **Solicitudes de cargo ocultas** (sacdia-app #342, sacdia-admin #380): ningún cliente las crea y el director asigna los cargos directo en Miembros, así que la app no las muestra ni las suma en sus conteos (tampoco en las cifras del resumen de un club), y el panel ya no tiene la bandeja «Asignaciones». El servidor conserva `/requests/assignments` y sigue enviando `role_assignments` en los conteos; los clientes lo ignoran.
 
 ### 5. Operación
 
@@ -172,6 +174,8 @@ Configuración de la oferta de pedidos y de los insumos de un camporee de unión
 | Aprobaciones de camporees de unión | sí | no |
 | Pedidos e insumos de camporee de unión | sí | no |
 | Informes mensuales | su unión | su división |
+
+En camporees, la API rechaza además toda escritura de organizador de una cuenta que solo tiene rol territorial de División (sacdia-backend #766): 403 `CAMPOREE_UNION_ACCESS_DENIED` o `CAMPOREE_LOCAL_FIELD_ACCESS_DENIED`. Ver [camporees.md](camporees.md).
 
 ## Comportamiento nuevo del backend (afecta también al panel)
 

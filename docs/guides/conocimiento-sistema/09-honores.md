@@ -178,7 +178,7 @@ App: `/home/master-honors`, banda de tarjeta, modal agrupado
 | Consultar catálogo | JWT (catálogo público) | App; filtro local por sección |
 | Inscribir / reactivar / abandonar | `user_honors:create` / `delete` sobre el usuario | App |
 | Elegir modo y cargar trabajo | `user_honors:submit` / `create`; dueño; estado mutable | App IN_APP o EXTERNAL |
-| Enviar a revisión | Dueño + `validation:submit` | App |
+| Enviar a revisión | Dueño + `validation:submit`; por un menor de 13, su tutor verificado o su teléfono vinculado | App |
 | Aprobar / rechazar | admin, super-admin, coordinator + `validation:review` | App coordinador + panel |
 | Configurar catálogo / maestrías | admin, super-admin + permisos honors:* | Panel |
 | Recibir maestría | Sistema | App (roadmap / tarjeta) |

@@ -79,7 +79,7 @@ La unidad final de autoridad es `club_sections`.
     pantalla de un campo (resumen, zonas, distritos, secciones con su cobertura,
     asignaciones de todos los estados y personas sin asignar).
   - `GET coverage`: resumen entre los campos que el actor alcanza (sin parámetros)
-    para unión, división y administración. Sin territorio devuelve `{ fields: [] }`.
+    para unión, división y administración. Sin territorio devuelve `{ fields: [] }`. Los campos inactivos no salen (sacdia-backend #766).
   - `GET local-fields/:localFieldId/candidates`: personas con rol de coordinador;
     `q` busca por palabras sin distinguir mayúsculas ni acentos; tope 50;
     `all_fields` solo para `super-admin`.
@@ -93,7 +93,8 @@ La unidad final de autoridad es `club_sections`.
 - Resolver común `coordinator_scope(user_id)` expuesto como
   `GET /api/v1/coordination/me/scope`.
 - Cola de fichas de consentimiento de menores: `GET /api/v1/coordination/me/consent-pending`
-  (todas las secciones cubiertas en una sola llamada, para verificar; ver
+  (todas las secciones cubiertas en una sola llamada, para verificar o devolver
+  la ficha, incluidos los menores que ya son miembros; ver
   `docs/features/family-profiles.md` y `docs/api/ENDPOINTS-LIVE-REFERENCE.md`).
 - Backfill admin
   `POST /api/v1/admin/coordination/local-fields/:localFieldId/backfill`
@@ -161,7 +162,8 @@ Un usuario con rol global de coordinación (`coordinator`, `zone-coordinator` o 
 
 - **Post-registro de dos pasos** (`onboarding_mode = club_exempt`), igual que el pastor sin club: foto y datos personales, sin selección de club. Ya no hay exención en la app: el backend deriva el modo (capability `app.clubless_surface` = `admin_panel.pastor_only` o `coordination.hub_view`) y marca `users_pr.complete = true` al terminar el paso 2 (reconciliación idempotente). La app solo lee `onboarding_mode` (`isCoordinatorWithoutClub` queda para el inicio y la navegación, no para decidir el post-registro). Cancelar una solicitud de membresía no revoca esa finalización. Una cuenta `profile_incomplete` (sin fecha de nacimiento) sigue pasando por el post-registro. Ver `auth.md`, «Modo de ingreso».
 - **Inicio**: `CoordinatorHubView` (hub de coordinación), con campana de notificaciones visible solo para este usuario. La navegación tiene dos pestañas: Coordinación y Perfil.
-- **Rutas permitidas** (`lib/core/config/coordinator_route_access.dart`): dashboard, perfil, información médica, bandeja de notificaciones, el subárbol `/coordinator` (clubes, revisión de evidencias, revisión de consentimientos, SLA, reportes y perfil de coordinador) y `/family`.
+- **Rutas permitidas** (`lib/core/config/coordinator_route_access.dart`): dashboard, perfil, información médica, bandeja de notificaciones, el subárbol `/coordinator` (clubes, revisión de evidencias, revisión de consentimientos, SLA, reportes y perfil de coordinador) `/family` y la cola de inscripciones de club (`/supervision/enrollments`), que el coordinador valida en sus secciones (sacdia-app #342).
+- **Perfil sin club** (app #342): las entradas del perfil que llevan a una pantalla de miembro (agregar clase, especialidad o certificación, ver todos los logros o maestrías, carga por certificado) no se muestran si la cuenta no puede abrirla (`canReachRouteProvider`, `lib/core/config/route_reach.dart`). Antes devolvían al inicio sin explicación, y «Mis clases» abierta desde el perfil no tenía botón para volver.
 - **Rutas bloqueadas** (redirigen al dashboard): `/coordinator/coord-activities`, honores, clases, club, miembros, actividades e investiduras propias. La misma regla aplica a las notificaciones push y a los deep links.
 
 **Precedencia** cuando el usuario tiene más de un rol:
