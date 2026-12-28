@@ -248,7 +248,7 @@ No hay variables de entorno nuevas.
 
 ## Para más adelante
 
-En este orden: clases del usuario por lote (10); `Cache-Control` en catálogos y subidas (9); bcrypt nativo (11, dependencia nueva); índice del recordatorio de actividades (12, migración). Después: traducciones del panel por segmento, `content` fuera de la lista de recursos (con cambio en la app) y workers en un proceso aparte.
+En este orden: bcrypt nativo (11, dependencia nueva); índice del recordatorio de actividades (12, migración). Después: traducciones del panel por segmento, `content` fuera de la lista de recursos (con cambio en la app) y workers en un proceso aparte.
 
 ## Pruebas
 
@@ -294,3 +294,35 @@ API local contra Neon `development` (~72 ms por consulta), en caliente, p50, dir
 ## Pruebas
 
 Backend, suite completa: 14 880 pasan, 143 se omiten (necesitan PostgreSQL o Redis reales) y ninguna falla.
+
+# FASE 2, cambios 10 y 9 (2026-12-28)
+
+## Cambio 10: clases por lote
+
+sacdia-backend #773, commit `df6b4607`. Sin dependencias, migraciones ni variables nuevas.
+
+El cálculo por lote ya existía, pero leía las secciones clase por clase, en fila. Ahora hace una consulta por tabla, todas a la vez, sin importar cuántas inscripciones reciba. También lo usan la lista de clases del usuario y el resumen que ve el tutor, que calculaban cada inscripción por separado.
+
+API local contra Neon `development`, en caliente, p50. Las respuestas son idénticas.
+
+| Endpoint | Antes | Después | Consultas | Rondas |
+|---|---:|---:|---:|---:|
+| Progreso por clase de una sección (director de club) | 836 ms | **356 ms** | 14 → 9 | 12 → 5 |
+| Progreso por clase de una sección (director) | 493 ms | **394 ms** | 9 → 9 | 7 → 5 |
+| `/users/:id/classes`, 2 clases | 144 ms | 147 ms | 9 → 6 | 2 → 2 |
+| `/users/:id/classes`, 1 clase | 150 ms | 152 ms | 7 → 7 | 2 → 2 |
+
+- **La lista de clases del usuario no baja de tiempo**: sus cálculos ya corrían a la vez. Baja la cantidad de consultas, que antes crecía con cada clase.
+- El cálculo de una sola inscripción cuesta 2-3 ms más, porque la consulta trae también los años de vigencia.
+- El resumen del tutor no se midió: en desarrollo no hay un tutor activo con clases.
+- El cálculo anterior y el nuevo se compararon en las 165 inscripciones de desarrollo: iguales en todas (19 → 5 consultas, 1 923 → 711 ms). Ninguna sección de desarrollo tiene límite de años; esa regla la cubre una prueba.
+
+## Cambio 9: `Cache-Control`
+
+**Catálogos de la API: descartado.** La app y el panel mandan siempre `Authorization`, y varios catálogos cambian según el territorio de quien pregunta. Una caché compartida no puede guardar esas respuestas, y sin sesión no llega ninguna petición de los clientes. Una cabecera `private` con duración solo serviría en el navegador del panel, a cambio de mostrar datos viejos tras editarlos. La API ya responde `ETag` y 304.
+
+**Archivos subidos:** forma parte del trabajo del CDN (`docs/plans/2026-09-07-r2-public-cdn-cache.md`), que lo aplica solo a los archivos públicos del catálogo.
+
+## Pruebas
+
+Backend, suite completa: 14 936 pasan y 143 se omiten (necesitan PostgreSQL o Redis reales). Un proceso de jest se cayó (`SIGSEGV`) en `auth-audit.service.spec.ts`, que pasa al repetirla.
