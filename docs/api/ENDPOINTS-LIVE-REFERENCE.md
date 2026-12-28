@@ -2004,8 +2004,8 @@ Desde la fase 5 de la remediación RBAC (backend PR #615, 2026-11-04) el paráme
 
 | Method | Path | Auth | Roles/Permisos | Uso | Uso backend | Source |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/api/v1/annual-folders/rankings` | JWT | Permisos: rankings:read | Get club rankings for a given year and club type | RankingsService.getRankings() | `src/annual-folders/rankings.controller.ts` |
-| GET | `/api/v1/annual-folders/rankings/club/:enrollmentId` | JWT | Permisos: rankings:read | Get all rankings for a specific club enrollment | RankingsService.getRankingForClub() | `src/annual-folders/rankings.controller.ts` |
+| GET | `/api/v1/annual-folders/rankings` | JWT | Permisos: rankings:read | Get club rankings for a given year and club type. `club_type_id` y `year_id` son obligatorios y enteros: si faltan o no lo son, 400 (antes, 500) | RankingsService.getRankings() | `src/annual-folders/rankings.controller.ts` |
+| GET | `/api/v1/annual-folders/rankings/club/:enrollmentId` | JWT | Permisos: rankings:read | Get all rankings for a specific club enrollment. `year_id` obligatorio y entero (400) | RankingsService.getRankingForClub() | `src/annual-folders/rankings.controller.ts` |
 | GET | `/api/v1/annual-folders/rankings/:enrollmentId/breakdown` | JWT | Permisos: rankings:read | Per-component score breakdown for a club enrollment | RankingsService.getBreakdown() | `src/annual-folders/rankings.controller.ts` |
 | POST | `/api/v1/annual-folders/rankings/recalculate` | JWT | Permisos: rankings:recalculate; Global: admin, super-admin (`@GlobalRoles`; `admin` admite `assistant-admin` por alias). En `development` (sacdia-backend #725): antes solo el permiso, que la semilla también da a los roles de campo, unión y división, ahora con 403 | Encola recálculo de rankings de club (202). Poll GET rankings. | RankingsService.enqueueRecalculation() | `src/annual-folders/rankings.controller.ts` |
 

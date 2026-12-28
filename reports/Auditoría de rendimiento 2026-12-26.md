@@ -1,6 +1,6 @@
 # Auditoría de rendimiento de SACDIA
 
-> Los cambios aprobados y sus métricas están al final, en «FASE 2». Lo que sigue describe el estado del 2026-12-26.
+> Los cambios aprobados y sus métricas están al final, en «FASE 2». El trabajo sobre peticiones y consultas repetidas está en [su propio informe](Peticiones%20y%20consultas%20repetidas%202026-12-28.md). Lo que sigue describe el estado del 2026-12-26.
 
 ## FASE 1
 
