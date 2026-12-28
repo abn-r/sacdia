@@ -248,7 +248,7 @@ No hay variables de entorno nuevas.
 
 ## Para más adelante
 
-En este orden: caché de detalle de clase, logros y requisitos (7); clases del usuario por lote (10); `Cache-Control` en catálogos y subidas (9); bcrypt nativo (11, dependencia nueva); índice del recordatorio de actividades (12, migración). Después: traducciones del panel por segmento, `content` fuera de la lista de recursos (con cambio en la app) y workers en un proceso aparte.
+En este orden: clases del usuario por lote (10); `Cache-Control` en catálogos y subidas (9); bcrypt nativo (11, dependencia nueva); índice del recordatorio de actividades (12, migración). Después: traducciones del panel por segmento, `content` fuera de la lista de recursos (con cambio en la app) y workers en un proceso aparte.
 
 ## Pruebas
 
@@ -260,3 +260,37 @@ En este orden: caché de detalle de clase, logros y requisitos (7); clases del u
 - Son locales. Falta medir en el servidor real, ya en Virginia.
 - La base de desarrollo tiene pocos datos.
 - Las mediciones dejaron unas pocas sesiones de usuarios de prueba en Neon `development`.
+
+# FASE 2, cambio 7 (2026-12-28)
+
+Caché del detalle de clase y de los requisitos de especialidad. sacdia-backend #772, un commit por caché: `0cdb51ab`, `d944d241`. La de logros se probó y se descartó. Sin dependencias, migraciones ni variables nuevas.
+
+## Métricas
+
+API local contra Neon `development` (~72 ms por consulta), en caliente, p50, director de club. Las respuestas son idénticas a las del código anterior.
+
+| Endpoint | Antes | Redis local | Consultas | Con Redis a 65 ms, antes → después |
+|---|---:|---:|---:|---:|
+| `/classes/:id` | 94 ms | **13 ms** | 1 → 0 | 441 → 427 ms |
+| `/classes/:id/modules` | 88 ms | **13 ms** | 1 → 0 | no medido |
+| `/honors/:id/requirements` | 153 ms | **12 ms** | 2 → 0 | 490 → 428 ms |
+| `/users/:id/honors/:id/requirements/progress` | 221 ms | **156 ms** | 3 → 2 | 499 → 495 ms |
+| `/achievements/me` (descartada) | 85 ms | 84 ms | 2 → 1 | 425 → 427 ms |
+
+## Lectura de los números
+
+- La caché cambia un viaje a la base por dos a Redis (epoch y valor). Solo ayuda si Redis está más cerca que la base, o si la consulta es cara.
+- Aquí la base está a 72 ms y Redis a 0, así que la mejora local es el mejor caso. Con API, base y Redis en Virginia, la ganancia será de pocos milisegundos. Falta medirla en Railway.
+- **La caché de logros se descartó** porque no mejora en ningún caso: su consulta ya corría a la vez que la del progreso, y en la base tarda 0.1 ms.
+
+## Invalidación
+
+- Secciones, especialidades de clase y prerrequisitos no invalidaban las clases. Ahora sí.
+- Comprobado en vivo: tras editar un requisito y una sección con la API local, la siguiente lectura ya vino de la base.
+- `catalog-cache.writers.spec.ts` falla si aparece una escritura nueva en esas tablas sin registrar.
+- Los seeds y `scripts/import-adventurer-specialties.ts` no invalidan. Después de usarlos: `POST /api/v1/admin/catalogs/cache/invalidate`, o esperar 1 hora.
+- La validación del progreso sigue leyendo la base.
+
+## Pruebas
+
+Backend, suite completa: 14 880 pasan, 143 se omiten (necesitan PostgreSQL o Redis reales) y ninguna falla.
