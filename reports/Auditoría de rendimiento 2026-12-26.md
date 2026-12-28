@@ -319,7 +319,7 @@ API local contra Neon `development`, en caliente, p50. Las respuestas son idént
 
 ## Cambio 9: `Cache-Control`
 
-**Catálogos de la API: descartado.** La app y el panel mandan siempre `Authorization`, y varios catálogos cambian según el territorio de quien pregunta. Una caché compartida no puede guardar esas respuestas, y sin sesión no llega ninguna petición de los clientes. Una cabecera `private` con duración solo serviría en el navegador del panel, a cambio de mostrar datos viejos tras editarlos. La API ya responde `ETag` y 304.
+**Catálogos de la API: descartado.** La app y el panel mandan siempre `Authorization`, y varios catálogos cambian según el territorio de quien pregunta. Una caché compartida no puede guardar esas respuestas. Los endpoints también aceptan peticiones sin sesión, pero hoy ninguna pantalla de la app ni del panel los pide así: el registro los consulta con la sesión ya iniciada. Si aparece un formulario público que los use, conviene evaluarlo aparte. Una cabecera `private` con duración solo serviría en el navegador del panel, a cambio de mostrar datos viejos tras editarlos. La API ya responde `ETag` y 304.
 
 **Archivos subidos:** forma parte del trabajo del CDN (`docs/plans/2026-09-07-r2-public-cdn-cache.md`), que lo aplica solo a los archivos públicos del catálogo.
 
