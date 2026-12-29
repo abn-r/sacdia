@@ -34,7 +34,7 @@
 | Framework | NestJS `^11.2` (`common`, `core`, `platform-express`, `config`, `jwt`, `passport`, `schedule`, `swagger`, `throttler`, `bullmq`, `cache-manager`) |
 | Lenguaje | TypeScript `^6.0` |
 | ORM | Prisma `^7.9.1` + `@prisma/adapter-pg` + `pg` |
-| Auth | `better-auth ^1.6`, `passport-jwt`, `otplib` (TOTP), `bcryptjs` |
+| Auth | `better-auth ^1.6`, `passport-jwt`, `otplib` (TOTP), `@node-rs/bcrypt` |
 | Validación | `class-validator`, `class-transformer` (DTOs); `joi` (variables de entorno) |
 | i18n | `nestjs-i18n` (`src/i18n/{es,en,fr,pt-BR}`) |
 | Colas y cache | `bullmq`, `redis`, `@keyv/redis`, `cache-manager` |

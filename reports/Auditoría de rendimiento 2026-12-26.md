@@ -248,7 +248,7 @@ No hay variables de entorno nuevas.
 
 ## Para más adelante
 
-En este orden: bcrypt nativo (11, dependencia nueva); índice del recordatorio de actividades (12, migración). Después: traducciones del panel por segmento, `content` fuera de la lista de recursos (con cambio en la app) y workers en un proceso aparte.
+En este orden: índice del recordatorio de actividades (12, migración). Después: traducciones del panel por segmento, `content` fuera de la lista de recursos (con cambio en la app) y workers en un proceso aparte.
 
 ## Pruebas
 
@@ -326,3 +326,40 @@ API local contra Neon `development`, en caliente, p50. Las respuestas son idént
 ## Pruebas
 
 Backend, suite completa: 14 936 pasan y 143 se omiten (necesitan PostgreSQL o Redis reales). Un proceso de jest se cayó (`SIGSEGV`) en `auth-audit.service.spec.ts`, que pasa al repetirla.
+
+# FASE 2, cambio 11: bcrypt nativo (2026-12-28)
+
+sacdia-backend #775, commit `b9cecb07`. `@node-rs/bcrypt` reemplaza a `bcryptjs`. Sin migraciones ni variables nuevas.
+
+`bcryptjs` calculaba en el hilo principal: mientras entraban varias personas a la vez, la API no respondía a nadie más. La versión nativa calcula en hilos aparte.
+
+## Métricas
+
+API local contra Neon `development`, con intentos de login fallidos (hacen la misma comprobación de contraseña que uno correcto).
+
+| Medida | Antes | Después |
+|---|---:|---:|
+| Un login | 464-500 ms | **378-403 ms** |
+| 12 logins a la vez, p50 | 4 446-4 563 ms | **704-743 ms** |
+| Otra ruta durante ese pico, máximo | 4 264-4 395 ms | **11-12 ms** |
+| Otra ruta con respuesta comprimida, máximo | 4 130 ms | **808 ms** |
+| CPU por contraseña | ~300 ms | ~250 ms |
+
+## Lectura de los números
+
+- La mejora sale de usar varios núcleos. **Cada contraseña sigue costando casi la misma CPU**: en un servidor con una fracción de núcleo, los logins de un pico seguirán haciendo fila, aunque sin congelar el hilo principal. Falta medirlo en Railway.
+- La compresión gzip comparte los 4 hilos de Node con bcrypt. Por eso, en un pico, una respuesta comprimida puede esperar. Si se nota en Railway, se sube `UV_THREADPOOL_SIZE`.
+
+## Compatibilidad
+
+- **Nadie cambia su contraseña.** El coste sigue en 12 y los hashes guardados sirven: los 198 de desarrollo son `$2b$12$`. Una prueba fija un hash creado por `bcryptjs`, y se comprobó un login real con una cuenta existente.
+- Las dos librerías responden igual con acentos, emojis, contraseñas de más de 72 bytes y hashes dañados. La diferencia es una contraseña con Unicode inválido (medio emoji), que un teclado no produce.
+- Volver atrás es revertir el commit: los hashes nuevos también sirven con `bcryptjs`.
+
+## Por qué esta dependencia
+
+`@node-rs/bcrypt` trae el binario ya compilado para Linux y macOS, y no ejecuta scripts al instalarse. `bcrypt` sí los ejecuta, y pnpm los bloquea si no se autorizan. Una librería sale y otra entra.
+
+## Pruebas
+
+Backend, suite completa: 14 939 pasan, 143 se omiten (necesitan PostgreSQL o Redis reales) y ninguna falla.
