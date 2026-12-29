@@ -436,6 +436,7 @@ Tab "Eventos" en `/dashboard/campamentos/[id]` para camporee local y en
   `/dashboard/campamentos/[id]/events/[eventId]/edit`,
   `/dashboard/campamentos/union/[id]/events/new` y
   `/dashboard/campamentos/union/[id]/events/[eventId]/edit`.
+- **La edición solo abre un evento del propio camporee**: si el evento de la URL pertenece a otro camporee (o al otro ámbito, local o unión), la página responde 404 en lugar de mostrarlo dentro del formulario del camporee de la URL (sacdia-admin #383).
 
 ### 4. Personal del camporee
 
