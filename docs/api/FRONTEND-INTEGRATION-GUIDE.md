@@ -47,6 +47,15 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 ---
 
+## Actualizacion 2026-12-29 (Fotos de miembros con enlace temporal)
+
+En `development` (backend #779, panel #384). Los nombres de los campos no cambian.
+
+- **El enlace vence a los 15 minutos.** Toda foto de miembro (`user_image`, `photo_url`, `picture`, `avatar`, `image`, `imageUrl`) llega como URL firmada o `null`. No la guardes ni la compartas: pide de nuevo el recurso para renovarla.
+- **Caché.** La firma cambia en cada respuesta. Usa la ruta sin la query como clave de caché, como hace la app con `stableImageCacheKey`.
+- **Sin foto.** Con `null`, o si el enlace ya venció, muestra las iniciales. Un enlace nuevo debe volver a cargar la foto.
+- **Fotos de Google.** Llegan sin firma, con su URL original.
+
 ## Actualizacion 2026-11-22 (Modo de ingreso, invitación y alta de pastores)
 
 Todos los campos nuevos son aditivos; un cliente que no los conoce se comporta como antes. Contratos y códigos: `docs/api/ENDPOINTS-LIVE-REFERENCE.md` (secciones `auth`, `admin-users`, «Modo de ingreso (`onboarding_mode`)» e «Invitación de cuentas creadas desde el panel»). Reglas de dominio en `docs/features/auth.md`.

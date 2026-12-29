@@ -50,7 +50,7 @@ monthly-reports/{year}/{month-padded}/{clubEnrollmentId}/{monthlyReportId}.pdf
 
 | Alias | Bucket (`.env.example`) | Prefijo (`.env.example` / valor por defecto en código) | Acceso |
 |---|---|---|---|
-| `USER_PROFILES` | `sacdia-user-profiles` | `user-profiles` | Público |
+| `USER_PROFILES` | `sacdia-user-profiles` | `user-profiles` | Privado |
 | `HONORS_IMAGES` | `sacdia-honors` | `honors` | Público |
 | `HONORS_PDF` | `sacdia-honors-pdf` | `honors_pdf` | Público |
 | `ACHIEVEMENTS_BADGES` | `sacdia-achievements` | `achievements/badges` (defecto igual) | Público |
@@ -75,7 +75,7 @@ Notas:
 - Los alias "Público" (`isPublic: true`) devuelven una URL directa construida con `R2_PUBLIC_URL_*`. Los privados solo se entregan como URL GET firmada (`R2_SIGNED_URL_EXPIRES_SECONDS`, 300 s por defecto).
 - `CERTIFICATE_IMPORTS` no tiene entrada en `.env.example` (faltan `R2_BUCKET_CERTIFICATE_IMPORTS` y `R2_PUBLIC_URL_CERTIFICATE_IMPORTS`, que `env.validation.ts` sí declara como opcionales). Si el bucket no está configurado, la operación falla cerrada. En `MATERIALES_COMPROBANTES` el prefijo está comentado y se usa el valor por defecto.
 - `env.validation.ts` exige al arrancar los alias `HONORS_PDF`, `EVIDENCE_FILES`, `INSURANCE_EVIDENCE`, `DATA_EXPORTS`, `MONTHLY_REPORTS` y `RESOURCES_FILES`; el resto se valida al usarlo (`getRequiredEnv`).
-- El paso de `USER_PROFILES` a privado antes de producción está descrito en `docs/runbooks/r2-user-profiles-public-flip.md`; la caché CDN de los buckets públicos, en `docs/plans/2026-09-07-r2-public-cdn-cache.md` (pendiente).
+- `USER_PROFILES` (fotos de miembros) se entrega con enlaces firmados de 15 minutos. Era público desde el 2026-04-17; los pasos para cerrar el acceso del bucket están en `docs/runbooks/r2-user-profiles-private.md`. La caché CDN de los buckets públicos sigue pendiente: `docs/plans/2026-09-07-r2-public-cdn-cache.md`.
 
 ## Base de `R2_PUBLIC_URL_*`
 

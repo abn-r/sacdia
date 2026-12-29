@@ -1,5 +1,7 @@
 # Runbook: USER_PROFILES bucket public flip
 
+> **Sustituido** el 2026-12-29 por `docs/runbooks/r2-user-profiles-private.md`: las fotos de miembros vuelven a ser privadas. Se conserva como registro; no sigas estos pasos.
+
 ## Context
 
 M-04 (shipped 2026-04-17) changed the `user-profiles` R2 bucket from private
