@@ -62,7 +62,7 @@ Los 25 jobs coinciden con la allowlist `CRON_JOB_DEFINITIONS` de `src/admin/cron
 | 4 | Data export cleanup (`data-export-cleanup`) | `0 4 * * *` | diario 04:00 UTC | `data-export` | No | `cron-run:` · 30 min |
 | 5 | Member of the month auto-evaluate (`member-of-month-auto-evaluate`) | `5 0 1-3 * *` | días 1 a 3 del mes, 00:05 America/Mexico_City (retomable) | `member-of-month` | Sí (push/bandeja a ganadores y directores) | `cron-run:` · 15 min |
 | 6 | Finance period closing (`finance-period-closing`) | `0 0 1 * *` | día 1 del mes, 00:00 America/Mexico_City | `finances` | No | Ninguno (verifica estado previo) |
-| 7 | Activity reminders (`activities-reminder`) | `*/15 * * * *` | cada 15 minutos UTC | `activities` | Sí (push) | `cron:` · 14 min |
+| 7 | Activity reminders (`activities-reminder`) | `*/15 * * * *` | cada 15 minutos UTC; calcula la hora en la zona horaria del campo local | `activities` | Sí (push) | `cron:` · 14 min |
 | 8 | Membership requests expiry (`membership-requests-expiry`) | `3 * * * *` | cada hora en el minuto :03 UTC | `membership-requests` | No | `cron:` · 55 min |
 | 9 | Cleanup expired sessions/tokens (`cleanup-expired-records`) | `EVERY_6_HOURS` (`0 */6 * * *`) | cada 6 horas UTC | `common` | No | `cron-run:` · 10 min |
 | 10 | Cleanup inactive FCM tokens >90d (`fcm-tokens-cleanup`) | `EVERY_DAY_AT_3AM` (`0 3 * * *`) | diario 03:00 UTC | `common` | No | `cron-run:` · 10 min |
@@ -197,7 +197,8 @@ Notas del inventario:
 - **Clase**: `ActivitiesReminderService`
 - **Cron**: `*/15 * * * *` UTC (cada 15 minutos).
 - **Lock**: Redis `cron:activities-reminder`, TTL 14 min.
-- **Propósito**: Envía notificaciones FCM push a la audiencia de la actividad aproximadamente `N` minutos (`activity_reminder_minutes_before`, default 60) antes de que comience hoy. La audiencia depende de `activities.audience`: directiva (`sendToSectionRole`), clases concretas, o todos los miembros de la sección (`sendToClubMembers`).
+- **Propósito**: Envía notificaciones FCM push a la audiencia de la actividad aproximadamente `N` minutos (`activity_reminder_minutes_before`, default 60) antes de que comience. La audiencia depende de `activities.audience`: directiva (`sendToSectionRole`), clases concretas, o todos los miembros de la sección (`sendToClubMembers`).
+- **Zona horaria** (sacdia-backend #777): `activity_date` y `activity_time` son la fecha y la hora que escribió el club. Se leen en la zona del campo local (`local_fields.timezone`), con `America/Mexico_City` como respaldo si falta o no es válida, nunca en la del servidor. Por eso la consulta abarca el día UTC anterior y el siguiente, y el filtro final usa los minutos que faltan en hora local (`activity-reminder-time.ts`).
 - **Entidades mutadas**: `activities.reminder_sent = true` por actividad notificada.
 - **Side-effects**: push FCM vía `NotificationsService` (`sendToSectionRole` / `sendToClubMembers` / envío por clase) con `source: 'activities:reminder'` (ver `docs/canon/runtime-communications.md`).
 - **Condiciones skip**:

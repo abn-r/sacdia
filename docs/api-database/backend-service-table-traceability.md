@@ -351,7 +351,7 @@ Los modelos sin `@@map` usan el nombre del modelo como nombre físico de tabla.
 
 | Operación | Tablas |
 |---|---|
-| **Reads** | `system_config` (findUnique), `activities` (findMany) |
+| **Reads** | `system_config` (findUnique), `activities` (findMany, con `club_sections` → `clubs` → `local_fields` para la zona horaria) |
 | **Writes** | `activities` (update — flag `reminder_sent`) |
 
 ---
