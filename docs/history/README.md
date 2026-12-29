@@ -28,7 +28,7 @@ Se eliminó el material redundante: walkthroughs de la etapa Supabase, copias vi
 | `decisions/` | Trazas de decisión de la reestructuración de roles y del versionado de endpoints (enero de 2026). |
 | `audit/` | `REALITY-MATRIX` del 2026-03-26, auditorías de admin/app/backend, inventario i18n, revisión de seguridad de camporees y la auditoría de servicios externos de mayo (reemplazada por `docs/api/EXTERNAL-SERVICES-INTEGRATION.md`). El dictamen de readiness del 2026-07-17, sus manifiestos y su SQL viven en `docs/audit/` (ver `docs/audit/2026-10-13-july-docs-status.md`). |
 | `reports/` | Informes de ejecución de agosto de 2026 (certificaciones configurables, prerrequisitos de clases, órdenes de pago territoriales). |
-| `security/` | Escaneo de seguridad del 2026-06-10 (informe, cobertura y validación). |
+| `security/` | Escaneo de seguridad del 2026-06-10 (informe, cobertura y validación) y revisión de seguridad del backend del 2026-08-23 (informe y modelo de amenazas). |
 | `templates/` | Plantillas del formato requirements/design/tasks, ya no usado por `docs/features/`. |
 | `specs/` | Spec del rediseño en grid de logros y prompts de imágenes de insignias. |
 | `canon/`, `architecture/` | Documentos retirados de esas carpetas: lápida de `runtime-user-folders` y viabilidad offline-first. |
