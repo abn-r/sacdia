@@ -75,7 +75,7 @@ Notas:
 - Los alias "Público" (`isPublic: true`) devuelven una URL directa construida con `R2_PUBLIC_URL_*`. Los privados solo se entregan como URL GET firmada (`R2_SIGNED_URL_EXPIRES_SECONDS`, 300 s por defecto).
 - `CERTIFICATE_IMPORTS` no tiene entrada en `.env.example` (faltan `R2_BUCKET_CERTIFICATE_IMPORTS` y `R2_PUBLIC_URL_CERTIFICATE_IMPORTS`, que `env.validation.ts` sí declara como opcionales). Si el bucket no está configurado, la operación falla cerrada. En `MATERIALES_COMPROBANTES` el prefijo está comentado y se usa el valor por defecto.
 - `env.validation.ts` exige al arrancar los alias `HONORS_PDF`, `EVIDENCE_FILES`, `INSURANCE_EVIDENCE`, `DATA_EXPORTS`, `MONTHLY_REPORTS` y `RESOURCES_FILES`; el resto se valida al usarlo (`getRequiredEnv`).
-- `USER_PROFILES` (fotos de miembros) se entrega con enlaces firmados de 15 minutos. Era público desde el 2026-04-17; los pasos para cerrar el acceso del bucket están en `docs/runbooks/r2-user-profiles-private.md`. La caché CDN de los buckets públicos sigue pendiente: `docs/plans/2026-09-07-r2-public-cdn-cache.md`.
+- `USER_PROFILES` (fotos de miembros) se entrega con enlaces firmados de 15 minutos. Era público desde el 2026-04-17; los pasos para cerrar el acceso del bucket están en `docs/runbooks/r2-user-profiles-private.md`. No va en la CDN del catálogo (`cdn.sacdia.com`), descrita en `docs/runbooks/r2-catalog-cdn.md`.
 
 ## Base de `R2_PUBLIC_URL_*`
 
