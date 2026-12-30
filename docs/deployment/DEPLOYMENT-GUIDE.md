@@ -1,7 +1,7 @@
 # SACDIA — Deployment Guide
 
 **Estado**: ACTIVE
-**Actualizado**: 2026-11-19
+**Actualizado**: 2026-12-29
 **Fuentes**: `sacdia-backend/render.yaml`, `sacdia-backend/src/config/env.validation.ts`, `.github/workflows/ci.yml` de cada repo, el dashboard de Render y Neon (topología informada por el responsable de infraestructura el 2026-10-13) y `docs/guides/ocr-proxy-preprod-infra.md`.
 
 > [!IMPORTANT]
@@ -29,7 +29,7 @@
 
 ```text
 GitHub (rama development)
-   ├─ push ─► Render "API Sacdia" (auto-deploy) ─► Neon rama development  ◄── base viva
+   ├─ push ─► CI en verde ─► Render "API Sacdia" (auto-deploy) ─► Neon rama development  ◄── base viva
    │              └─ OCR firmado ─► Cloud Run (proxy OCR) ─► Google Vision
    └─ push ─► Vercel (admin.sacdia.com)
 Neon ramas staging y production: existen y ningún servicio las usa. Las dos tienen las mismas migraciones que `development` (2026-11-29, ver §0.9).
@@ -37,26 +37,28 @@ Neon ramas staging y production: existen y ningún servicio las usa. Las dos tie
 
 | Pieza | Estado real |
 |---|---|
-| Backend | Render web service **"API Sacdia"**, plan **Free**, rama **`development`**, auto-deploy **activado** |
+| Backend | Render web service **"API Sacdia"**, plan **Free**, rama **`development`**, auto-deploy **al pasar el CI** (ver §0.1) |
 | Admin | Vercel, `https://admin.sacdia.com`, despliega **`development`** |
 | Base de datos | Neon. `DATABASE_URL` del backend apunta a la rama **`development`** (endpoint `ep-rough-hill-anztwk76`): es la base viva. Las ramas `staging` y `production` existen, pero ningún servicio las usa. `staging` y `production` tienen las mismas migraciones que `development` (2026-11-29, ver §0.9) |
 | OCR | Proxy keyless en Cloud Run; runbook en `docs/guides/ocr-proxy-preprod-infra.md` |
 | Otros servicios | Redis, R2, Firebase, Resend y Sentry según la tabla 4.2; su cuenta y plan concretos no se documentan aquí |
 
-> No hay entorno de preproducción separado: cada merge a `development` de backend o admin llega a la instancia en línea. Y como el build command de Render termina con `prisma migrate deploy` contra la base viva, **cada migración que se mergea se aplica de inmediato a datos reales**. Revisar migraciones con ese criterio antes de mergear (ver 0.4).
+> No hay entorno de preproducción separado: cada merge a `development` de backend o admin llega a la instancia en línea (el del backend, cuando su CI pasa). Y como el build command de Render termina con `prisma migrate deploy` contra la base viva, **cada migración que se mergea se aplica de inmediato a datos reales**. Revisar migraciones con ese criterio antes de mergear (ver 0.4).
 
 ### 0.1 Render "API Sacdia"
 
 | Campo | Valor |
 |---|---|
 | Tipo / plan | web service / **Free** (512 MB de RAM) |
-| Rama | `development`, auto-deploy activado |
+| Rama | `development` |
+| Auto-deploy | `After CI Checks Pass` (Settings → Deploy → Auto-Deploy) |
 | Build | `corepack pnpm install --frozen-lockfile && NODE_OPTIONS=--max-old-space-size=4096 corepack pnpm run build && corepack pnpm exec prisma migrate deploy` |
 | Pre-deploy | **No disponible**: el plan Free de Render no admite pre-deploy command. Las migraciones corren al final del build (nunca `db push`) |
 | Start | `node --max-old-space-size=320 --max-semi-space-size=2 dist/src/main.js` |
 | Health check | endpoint `GET /api/v1/health` (recomendado fijarlo como Health Check Path, ver abajo) |
 
 - **Start con límites de memoria.** El comando de arranque salta `pnpm start:prod` (que es `node dist/src/main.js`) y limita el heap de V8 a 320 MiB y el semi-espacio a 2 MiB para dejar margen bajo los 512 MB del plan Free. Estos flags no llegan al proceso hijo que valida los PDF de certificados: arranca con sus propios topes y sin `NODE_OPTIONS` (sacdia-backend #757). Si el proceso supera el límite de memoria de la instancia, Render lo reinicia.
+- **Auto-deploy al pasar el CI.** Render publica un commit de `development` solo cuando todos sus checks de GitHub terminan bien. No publica si alguno falla ni si el commit no tiene ninguno. El modo se fija en el dashboard y `render.yaml` lo refleja con `autoDeployTrigger: checksPass`. Desplegar un commit concreto desde Manual Deploy **apaga el auto-deploy**: después hay que volver a activarlo. Estuvo apagado hasta el 2026-12-29 y el servicio llevaba un mes con una versión anterior sin que `/api/v1/health` lo mostrara. Para saber qué versión corre, mirar el commit marcado `Live` en Render → Deploys.
 - **Health Check Path (recomendado).** Configurar en Render → Settings → Health Check Path el valor `/api/v1/health`. Así Render solo pasa el tráfico al deploy nuevo cuando responde `{"status":"ok"}` y reinicia la instancia si deja de responder. Si el servicio no se gestiona desde el blueprint, lo que declara `render.yaml` (`healthCheckPath`) no se aplica solo.
 - **`render.yaml`.** Desde el commit `2e983f5b` de sacdia-backend (2026-10-28) el blueprint refleja el servicio real: nombre "API Sacdia", plan Free, rama `development`, y el build, el start y el health check de esta tabla. Si el servicio no se gestiona desde el blueprint, los cambios de nombre, plan, start o health se siguen haciendo en el dashboard. Para un segundo servicio (preproducción, §0.10) no reutilizar el blueprint tal cual: declara el mismo nombre y la rama `development`.
 - **Plan Free.** Según la documentación de Render, los web services Free se suspenden tras un periodo sin tráfico y la primera petición posterior paga un arranque en frío. Es esperable en este entorno. Consecuencia para los crones: corren dentro del proceso de la API, así que **mientras el servicio duerme no corre ninguno** (observado el 2026-10-21: no hubo ninguna corrida en `cron_run_log` desde el 2026-10-20 20:30 UTC hasta que se despertó). Para ejecutarlos en desarrollo, un super-admin usa «Ejecutar ahora» (`/dashboard/system/jobs` o `POST /api/v1/admin/cron-jobs/:jobName/run`; ver `docs/features/cron-automation.md`). En producción esto no es aceptable: ver 0.6, punto 10.
@@ -395,7 +397,7 @@ El servicio se define en `sacdia-backend/render.yaml`:
 | Tipo / runtime | `web` / `node` |
 | Nombre | `API Sacdia` |
 | Región / plan | `oregon` / `free` |
-| Rama | `development`, `autoDeploy: true` |
+| Rama | `development`, `autoDeployTrigger: checksPass` |
 | Build | `corepack pnpm install --frozen-lockfile && NODE_OPTIONS=--max-old-space-size=4096 corepack pnpm run build && corepack pnpm exec prisma migrate deploy` (las migraciones van al final del build porque el plan Free no admite pre-deploy) |
 | Start | `node --max-old-space-size=320 --max-semi-space-size=2 dist/src/main.js` |
 | Health check | `/api/v1/health` (`maxShutdownDelaySeconds: 90`, para que el worker de OCR termine su trabajo en curso) |
