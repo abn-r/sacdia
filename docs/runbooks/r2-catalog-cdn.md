@@ -27,7 +27,7 @@ Desarrollo y staging guardan estos archivos en el **mismo bucket** (`pub-c8aa…
 1. Cloudflare → R2 → el bucket del catálogo → **Settings → Custom Domains → Add**.
 2. Escribe `cdn.sacdia.com`, elige **TLS 1.2** como versión mínima (Cloudflare propone 1.0) y confirma. Cloudflare crea el registro DNS y el certificado.
 3. Espera a que el estado sea **Active**.
-4. No desactives la URL `r2.dev`: la usan los enlaces ya guardados y la insignia por defecto de la app.
+4. No desactives todavía la URL `r2.dev`: la usan las direcciones guardadas y las versiones de la app con la insignia por defecto anterior. Se cierra en el paso 6.
 
 ## 2. Reglas de caché
 
@@ -87,11 +87,22 @@ Es un simulacro. Revisa las muestras y los totales: solo debe cambiar el host. D
 
 Usa siempre `--only`: sin él, el script también revisa fotos de miembros y evidencias.
 
+## 6. Cerrar `r2.dev`
+
+No es urgente: los archivos del catálogo son públicos a propósito. Hazlo cuando se cumpla todo esto en cada entorno que usa el bucket:
+
+- El backend, el panel y la app desplegados usan `cdn.sacdia.com`, también para la insignia por defecto (`ACHIEVEMENT_DEFAULT_BADGE_URL` en el backend y `kDefaultLockedAchievementBadgeUrl` en la app).
+- El paso 5 está aplicado y, al repetir el simulacro, no propone cambios.
+- Nadie usa una versión de la app con la insignia anterior.
+
+Después: Cloudflare → R2 → el bucket del catálogo → **Settings → Public Development URL → Disable**. Comprueba el catálogo en la app y en el panel. Si algo falta, vuelve a activarla. Cuando esté cerrada, el host `pub-c8aa…r2.dev` se puede quitar de `next.config.ts` y de `optimizable-image.ts` en el panel.
+
 ## Volver atrás
 
-1. Restaura el host `r2.dev` en las cuatro variables.
+1. Activa la URL `r2.dev` si ya la habías cerrado y restaura ese host en las cuatro variables.
 2. Repite el paso 5: el script devuelve las URL guardadas al host configurado.
-3. Desconecta el dominio solo cuando ninguna URL guardada lo use.
+3. La insignia por defecto no depende de las variables: su dirección está escrita en el backend (`ACHIEVEMENT_DEFAULT_BADGE_URL`) y en la app (`kDefaultLockedAchievementBadgeUrl`). Mientras el dominio funcione, no hay que tocarla.
+4. Desconecta el dominio solo cuando ninguna URL guardada lo use, el backend desplegado ya no apunte a él y nadie use una versión de la app que lo pida. Como las apps instaladas tardan en actualizarse, lo normal es conservarlo.
 
 ## Limpieza de archivos huérfanos
 

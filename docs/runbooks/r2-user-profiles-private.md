@@ -1,6 +1,6 @@
 # Runbook: fotos de miembros privadas (`USER_PROFILES`)
 
-> **Estado**: código en `development` (backend #779, panel #384); el acceso público del bucket sigue abierto hasta completar los pasos 1 a 4
+> **Estado**: código en `development` (backend #779, panel #384); acceso público del bucket desactivado el 2026-12-29, antes de desplegar. Un entorno que use este bucket con el código anterior muestra iniciales hasta que se complete el paso 1
 > **Actualizado**: 2026-12-29
 
 Las fotos de miembros incluyen a menores. Dejan de abrirse con un enlace permanente: la API entrega un enlace firmado que vence a los 15 minutos. Sustituye la decisión del 2026-04-17, descrita en `docs/runbooks/r2-user-profiles-public-flip.md`.
