@@ -101,7 +101,8 @@ Después: Cloudflare → R2 → el bucket del catálogo → **Settings → Publi
 
 1. Activa la URL `r2.dev` si ya la habías cerrado y restaura ese host en las cuatro variables.
 2. Repite el paso 5: el script devuelve las URL guardadas al host configurado.
-3. Desconecta el dominio solo cuando ninguna URL guardada lo use.
+3. La insignia por defecto no depende de las variables: su dirección está escrita en el backend (`ACHIEVEMENT_DEFAULT_BADGE_URL`) y en la app (`kDefaultLockedAchievementBadgeUrl`). Mientras el dominio funcione, no hay que tocarla.
+4. Desconecta el dominio solo cuando ninguna URL guardada lo use, el backend desplegado ya no apunte a él y nadie use una versión de la app que lo pida. Como las apps instaladas tardan en actualizarse, lo normal es conservarlo.
 
 ## Limpieza de archivos huérfanos
 
