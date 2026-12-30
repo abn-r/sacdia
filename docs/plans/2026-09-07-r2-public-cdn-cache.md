@@ -21,7 +21,7 @@ Servir especialidades, maestrías, clases e insignias desde la caché de Cloudfl
 
 - **Backend**: `R2FileStorageService.upload()` envía `Cache-Control` solo en `HONORS_IMAGES`, `HONORS_PDF`, `CLASSES_DOCUMENTS` y `ACHIEVEMENTS_BADGES`. El script de URL cubre también `master_honors.master_image`. La limpieza de huérfanos compara por nombre de archivo, para no tomar por huérfano un archivo en uso guardado con otro dominio.
 - **Panel**: `cdn.sacdia.com` permitido en la CSP y en el optimizador de imágenes. `r2.dev` se mantiene.
-- **App**: sin cambios. La insignia por defecto sigue en `r2.dev`.
+- **Insignia por defecto**: el backend y la app la piden a `cdn.sacdia.com`. La app no necesita más cambios.
 
 ## Fuera de alcance
 
