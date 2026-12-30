@@ -356,7 +356,7 @@ Despues de una seleccion exitosa, detalle, requisitos y evidencias deben resolve
 
 Puede deshabilitar botones por UX, pero no debe asumir que un honor es enviable sin respuesta backend.
 
-Cuando `validation_status = APPROVED`, la pantalla de detalle debe dejar de mostrar el bloqueo de cambio de modo como mensaje principal. En su lugar debe mostrar un historico de lectura: modo registrado, fechas de inscripcion/envio/validacion, nombre y rol del revisor (`validated_by_name`, `validated_by_role_name`, `validated_by_role_label`), formato/evidencias generales para flujo externo y respuestas/evidencias por requisito para flujo dentro de la app. La UI no debe mostrar UUIDs de validador como texto principal de usuario.
+Cuando `validation_status = APPROVED`, la pantalla de detalle debe dejar de mostrar el bloqueo de cambio de modo como mensaje principal. En su lugar debe mostrar un historico de lectura: modo registrado, fechas de inscripcion/envio/validacion, nombre y rol del revisor (`validated_by_name`, `validated_by_role_name`, `validated_by_role_label`); el backend manda el rol desde sacdia-backend #781, antes solo el nombre, formato/evidencias generales para flujo externo y respuestas/evidencias por requisito para flujo dentro de la app. La UI no debe mostrar UUIDs de validador como texto principal de usuario.
 
 ## Panel administrativo
 
