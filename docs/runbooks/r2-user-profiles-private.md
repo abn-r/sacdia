@@ -1,7 +1,7 @@
 # Runbook: fotos de miembros privadas (`USER_PROFILES`)
 
 > **Estado**: código en `development` (backend #779, panel #384); acceso público del bucket desactivado el 2026-12-29, antes de desplegar. Un entorno que use este bucket con el código anterior muestra iniciales hasta que se complete el paso 1
-> **Actualizado**: 2026-12-29
+> **Actualizado**: 2026-12-31
 
 Las fotos de miembros incluyen a menores. Dejan de abrirse con un enlace permanente: la API entrega un enlace firmado que vence a los 15 minutos. Sustituye la decisión del 2026-04-17, descrita en `docs/runbooks/r2-user-profiles-public-flip.md`.
 
@@ -30,7 +30,7 @@ El código firma aunque el bucket siga abierto. El orden inverso deja a los usua
 
 6. Abre la app y el panel y confirma que las fotos se ven.
 
-Cuando el acceso público esté cerrado, el host `pub-c0e79f5fa4634581867fab5b0fed605c.r2.dev` se puede quitar de `next.config.ts` y de `optimizable-image.ts` en el panel.
+El panel ya no admite el host `r2.dev` de este bucket (panel #388): las fotos llegan con enlaces firmados.
 
 ## Volver atrás
 
