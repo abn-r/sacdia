@@ -1,7 +1,7 @@
 # Runbook: CDN del catálogo (`cdn.sacdia.com`)
 
-> **Estado**: dominio y regla de caché activos y comprobados; código en `development` (backend #780, panel #385). Faltan desplegar el panel y los pasos 4 y 5
-> **Actualizado**: 2026-12-29
+> **Estado**: terminado el 2026-12-31. El entorno en línea y las tres bases de Neon usan `cdn.sacdia.com`, y `r2.dev` está cerrada en `static-assets`. Los pasos quedan como referencia para otro entorno o para volver atrás
+> **Actualizado**: 2026-12-31
 
 Sirve los archivos públicos del catálogo (especialidades, maestrías, clases e insignias) por la caché de Cloudflare, con un dominio propio conectado a su bucket de R2.
 
@@ -13,7 +13,7 @@ Sirve los archivos públicos del catálogo (especialidades, maestrías, clases e
 | Imágenes de maestrías (`master-honors/`) | Evidencias, seguros, comprobantes, actividades y reportes: privados, con URL firmada |
 | Documentos de clases (`classes/`) e insignias (`achievements/`) | La API |
 
-Desarrollo y staging guardan estos archivos en el **mismo bucket** (`pub-c8aa…r2.dev`), así que un dominio cubre a los dos. Producción no se ha comprobado: si usa otro bucket, necesita su propio dominio, porque un nombre solo puede apuntar a un bucket, y ese nombre debe añadirse al panel.
+Las bases `development`, `staging` y `production` guardan direcciones del **mismo bucket**, `static-assets` (comprobado el 2026-12-30), así que un dominio cubre a las tres. Si un entorno pasa a usar otro bucket, necesita su propio dominio, porque un nombre solo puede apuntar a un bucket, y ese nombre debe añadirse al panel.
 
 ## Antes de empezar
 
@@ -27,7 +27,7 @@ Desarrollo y staging guardan estos archivos en el **mismo bucket** (`pub-c8aa…
 1. Cloudflare → R2 → el bucket del catálogo → **Settings → Custom Domains → Add**.
 2. Escribe `cdn.sacdia.com`, elige **TLS 1.2** como versión mínima (Cloudflare propone 1.0) y confirma. Cloudflare crea el registro DNS y el certificado.
 3. Espera a que el estado sea **Active**.
-4. No desactives todavía la URL `r2.dev`: la usan las direcciones guardadas y las versiones de la app con la insignia por defecto anterior. Se cierra en el paso 6.
+4. No desactives la URL `r2.dev` hasta el paso 6: antes la usan las direcciones guardadas y las versiones de la app con la insignia por defecto anterior.
 
 ## 2. Reglas de caché
 
@@ -73,7 +73,13 @@ En estas cuatro, cambia **solo el host** y conserva la ruta que ya tengan:
 
 Ejemplo: `https://pub-c8aa….r2.dev/honors` pasa a `https://cdn.sacdia.com/honors`. Si alguna apunta a otro host, es otro bucket: no la cambies.
 
+Los valores en uso son `https://cdn.sacdia.com/honors`, `https://cdn.sacdia.com/honors_pdf`, `https://cdn.sacdia.com/classes` y, para las insignias, `https://cdn.sacdia.com`.
+
+**No olvides `https://`.** En las tres primeras, el backend no arranca sin él y el servicio sigue con la versión anterior. La de insignias no se valida al arrancar: revísala a mano.
+
 No toques `R2_PUBLIC_URL_USER_PROFILES` ni las variables `R2_KEY_PREFIX_*`.
+
+Para comprobarlo, sube una imagen a una especialidad desde el panel y pulsa **Guardar**: la dirección guardada debe empezar por `https://cdn.sacdia.com/`.
 
 ## 5. Actualizar las URL guardadas
 
@@ -87,6 +93,8 @@ Es un simulacro. Revisa las muestras y los totales: solo debe cambiar el host. D
 
 Usa siempre `--only`: sin él, el script también revisa fotos de miembros y evidencias.
 
+Aplicado el 2026-12-30: 1,755 direcciones en `development` y 1,736 en `staging` y en `production`. Once PDF de especialidades responden `404`; ya faltaban antes del CDN y están por subir.
+
 ## 6. Cerrar `r2.dev`
 
 No es urgente: los archivos del catálogo son públicos a propósito. Hazlo cuando se cumpla todo esto en cada entorno que usa el bucket:
@@ -95,15 +103,17 @@ No es urgente: los archivos del catálogo son públicos a propósito. Hazlo cuan
 - El paso 5 está aplicado y, al repetir el simulacro, no propone cambios.
 - Nadie usa una versión de la app con la insignia anterior.
 
-Después: Cloudflare → R2 → el bucket del catálogo → **Settings → Public Development URL → Disable**. Comprueba el catálogo en la app y en el panel. Si algo falta, vuelve a activarla. Cuando esté cerrada, el host `pub-c8aa…r2.dev` se puede quitar de `next.config.ts` y de `optimizable-image.ts` en el panel.
+Después: Cloudflare → R2 → el bucket del catálogo → **Settings → Public Development URL → Disable**. Comprueba el catálogo en la app y en el panel. Si algo falta, vuelve a activarla.
+
+Cerrada el 2026-12-31. El panel ya no admite ningún host `r2.dev` (panel #388).
 
 ## Volver atrás
 
-1. Activa la URL `r2.dev` si ya la habías cerrado y restaura ese host en las cuatro variables.
+1. Activa la URL `r2.dev`, vuelve a admitir su host en el panel (`next.config.ts` y `optimizable-image.ts`), despliégalo y restaura ese host en las cuatro variables.
 2. Repite el paso 5: el script devuelve las URL guardadas al host configurado.
 3. La insignia por defecto no depende de las variables: su dirección está escrita en el backend (`ACHIEVEMENT_DEFAULT_BADGE_URL`) y en la app (`kDefaultLockedAchievementBadgeUrl`). Mientras el dominio funcione, no hay que tocarla.
 4. Desconecta el dominio solo cuando ninguna URL guardada lo use, el backend desplegado ya no apunte a él y nadie use una versión de la app que lo pida. Como las apps instaladas tardan en actualizarse, lo normal es conservarlo.
 
 ## Limpieza de archivos huérfanos
 
-`scripts/cleanup-orphan-honor-assets.ts` reconoce las referencias por nombre de archivo, sin importar el dominio. Aun así, solo mira **una** base de datos: mientras desarrollo y staging compartan bucket, `--apply` puede borrar archivos que usa el otro entorno.
+`scripts/cleanup-orphan-honor-assets.ts` reconoce las referencias por nombre de archivo, sin importar el dominio. Aun así, solo mira **una** base de datos: mientras las tres compartan bucket, `--apply` puede borrar archivos que usa otro entorno.
